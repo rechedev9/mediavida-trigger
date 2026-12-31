@@ -10,6 +10,8 @@ import { drawLanGuests } from "./lan-guests";
 import { drawLanLight } from "./lan-light";
 import { drawLanPulse } from "./lan-pulse";
 import { drawMafia } from "./mafia-art";
+import { drawPlaza } from "./plaza-art";
+import { drawNucleo } from "./nucleo-art";
 import { drawRuins } from "./ruins";
 import type { GameState } from "./state";
 
@@ -279,6 +281,7 @@ export function drawScenery(
   cy: number,
   t: number,
 ) {
+  if (map.id === "plaza") return drawPlaza(ctx, map, cx, cy);
   if (map.id === "oro") return drawArchive(ctx, map, s, cx, cy, t);
   if (map.id === "mafia") return drawMafia(ctx, map, s, cx, cy, t);
   if (map.id === "futuro" || map.id === "cueva") return drawRuins(ctx, map, s, cx, cy, t);
@@ -337,9 +340,11 @@ export function drawTimeline(
       }
     }
   }
-  if (map.id === "nucleo" && route && (route === "open" || s.flags.repaired)) {
-    const y = 11 * TILE - 8 + (Math.floor(t * 2) % 2 === 0 ? 2 : 0);
-    ctx.fillStyle = s.flags.repaired ? "#80ffd0" : "#ff8050";
+  if (map.id === "nucleo") {
+    drawNucleo(ctx, map, route, cx, cy);
+    if (!route || (route !== "open" && !s.flags.repaired)) return;
+    const y = 11 * TILE - 8 + (s.settings.reducedMotion || Math.floor(t * 2) % 2 === 0 ? 2 : 0);
+    ctx.fillStyle = s.flags.repaired ? "#80f8d0" : "#f88050";
     for (let i = 0; i < 4; i++) ctx.fillRect(3 * TILE + 5 + i - cx, y + i - cy, 7 - i * 2, 1);
   }
 }

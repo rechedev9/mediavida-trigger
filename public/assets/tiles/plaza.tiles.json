@@ -330,62 +330,67 @@
       "solid": false,
       "over": true
     },
-    "bush": {
+    "bough": {
       "index": 99,
-      "solid": true
+      "solid": false
     },
-    "fence": {
+    "fruit-bough": {
       "index": 100,
-      "solid": true
+      "solid": false
     },
-    "counter": {
+    "dove": {
       "index": 101,
-      "solid": true
+      "solid": false
     },
-    "counter-l": {
+    "peck": {
       "index": 102,
-      "solid": true
+      "solid": false
     },
-    "counter-r": {
+    "bush": {
       "index": 103,
       "solid": true
     },
-    "awning": {
+    "fence": {
       "index": 104,
+      "solid": true
+    },
+    "counter": {
+      "index": 105,
+      "solid": true
+    },
+    "counter-l": {
+      "index": 106,
+      "solid": true
+    },
+    "counter-r": {
+      "index": 107,
+      "solid": true
+    },
+    "awning": {
+      "index": 108,
       "solid": false
     },
     "awning-l": {
-      "index": 105,
+      "index": 109,
       "solid": false
     },
     "awning-r": {
-      "index": 106,
+      "index": 110,
       "solid": false
     },
     "fountain-awning": {
-      "index": 107,
+      "index": 111,
       "solid": false
     },
     "fountain-stall": {
-      "index": 108,
+      "index": 112,
       "solid": true
     },
     "lamp": {
-      "index": 109,
+      "index": 113,
       "solid": true
     },
     "fountain": {
-      "index": 110,
-      "solid": true,
-      "frames": [
-        110,
-        111,
-        112,
-        113
-      ],
-      "fps": 6
-    },
-    "fountain-nw": {
       "index": 114,
       "solid": true,
       "frames": [
@@ -396,7 +401,7 @@
       ],
       "fps": 6
     },
-    "fountain-ne": {
+    "fountain-nw": {
       "index": 118,
       "solid": true,
       "frames": [
@@ -407,7 +412,7 @@
       ],
       "fps": 6
     },
-    "fountain-sw": {
+    "fountain-ne": {
       "index": 122,
       "solid": true,
       "frames": [
@@ -418,7 +423,7 @@
       ],
       "fps": 6
     },
-    "fountain-se": {
+    "fountain-sw": {
       "index": 126,
       "solid": true,
       "frames": [
@@ -429,33 +434,44 @@
       ],
       "fps": 6
     },
-    "sign": {
+    "fountain-se": {
       "index": 130,
+      "solid": true,
+      "frames": [
+        130,
+        131,
+        132,
+        133
+      ],
+      "fps": 6
+    },
+    "sign": {
+      "index": 134,
       "solid": true
     },
     "banner": {
-      "index": 131,
+      "index": 135,
       "solid": true,
       "frames": [
-        131,
-        132
+        135,
+        136
       ],
       "fps": 3
     },
     "barrel": {
-      "index": 133,
+      "index": 137,
       "solid": true
     },
     "crate": {
-      "index": 134,
+      "index": 138,
       "solid": true
     },
     "flowerbed": {
-      "index": 135,
+      "index": 139,
       "solid": true
     },
     "rock": {
-      "index": 136,
+      "index": 140,
       "solid": true
     }
   }
