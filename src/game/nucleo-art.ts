@@ -66,7 +66,37 @@ const orbit = Array.from({ length: 360 }, (_, i) => {
   return { dx: Math.cos(angle), dy: Math.sin(angle) };
 });
 
+// Una superficie en coordenadas de mundo por recuerdo (cinco como máximo).
+type Layers = Partial<Record<keyof typeof memories, HTMLCanvasElement>>;
+const cache = new WeakMap<MapDef, Layers>();
+
 export function drawNucleo(
+  ctx: CanvasRenderingContext2D,
+  map: MapDef,
+  route: ReturnType<typeof timeline>,
+  cx: number,
+  cy: number,
+) {
+  const doc = ctx.canvas?.ownerDocument;
+  if (!doc || typeof ctx.drawImage !== "function") return paint(ctx, map, route, cx, cy);
+
+  const key = route ?? "legacy";
+  const layers = cache.get(map) ?? {};
+  let layer = layers[key];
+  if (!layer) {
+    layer = doc.createElement("canvas");
+    layer.width = (map.ground[0]?.length ?? 0) * 16;
+    layer.height = map.ground.length * 16;
+    const surface = layer.getContext("2d");
+    if (!surface) return paint(ctx, map, route, cx, cy);
+    paint(surface, map, route, 0, 0);
+    layers[key] = layer;
+    cache.set(map, layers);
+  }
+  ctx.drawImage(layer, -cx, -cy);
+}
+
+function paint(
   ctx: CanvasRenderingContext2D,
   map: MapDef,
   route: ReturnType<typeof timeline>,

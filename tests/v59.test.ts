@@ -1,11 +1,50 @@
 import { expect, test } from "bun:test";
 import { nucleo } from "../src/data/maps/nucleo";
+import { drawNucleo } from "../src/game/nucleo-art";
 import { newGame } from "../src/game/state";
 import { drawTimeline } from "../src/game/timeline-art";
 
 function isContext(value: object): value is CanvasRenderingContext2D {
   return "fillRect" in value && "fillStyle" in value;
 }
+
+test("V59: una capa por mapa y ruta; la cámara solo desplaza la copia", () => {
+  let fills = 0;
+  const layers: object[] = [];
+  const positions: number[][] = [];
+  const ctx = {
+    fillStyle: "",
+    fillRect() {
+      fills++;
+    },
+    canvas: {
+      ownerDocument: {
+        createElement() {
+          return { getContext: () => ctx };
+        },
+      },
+    },
+    drawImage(layer: object, x: number, y: number) {
+      layers.push(layer);
+      positions.push([x, y]);
+    },
+  };
+  if (!isContext(ctx)) throw new Error("Falta contexto");
+  drawNucleo(ctx, nucleo, "open", 40, 2);
+  const cold = fills;
+  expect(cold).toBeGreaterThan(0);
+  drawNucleo(ctx, nucleo, "open", 21, 13);
+  expect(fills).toBe(cold);
+  expect(positions).toEqual([
+    [-40, -2],
+    [-21, -13],
+  ]);
+  drawNucleo(ctx, nucleo, undefined, 40, 2);
+  drawNucleo(ctx, { ...nucleo }, "open", 40, 2);
+  drawNucleo(ctx, nucleo, "open", 40, 2);
+  expect(new Set(layers).size).toBe(3);
+  expect(layers[4]).toBe(layers[0]);
+});
 
 function render(timeline: number, time = 0, reduced = false, repaired = 0) {
   const state = newGame();

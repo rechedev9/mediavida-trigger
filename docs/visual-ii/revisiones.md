@@ -13,6 +13,7 @@
 - **V58 · #161 — DeepSeek / Astra · PASS tras corrección.** [Canales de datos](v58.md). F2 verificado en Chrome: el tablero reducido conserva la intención y los peligros sin cambios de píxeles entre las dos capturas.
 
 - **V59 · #162 — Astra / DeepSeek · PASS.** Cinco motivos en el CRT y el suelo para las cuatro rutas y el legado. La flecha se detiene con movimiento reducido. El hexágono del suelo es transitable, aunque puede parecer un panel sólido.
+  La revisión posterior de la caché confirmó 15 capturas idénticas a `0d161d6` en cinco variantes, incluida la cámara desplazada. Tras el primer dibujo, la ruta abierta pasa de 2.875 a 17 llamadas a `fillRect` y añade una a `drawImage`.
 
 - **V60 · #163 — Astra / DeepSeek · PASS tras corrección.** Cinco poses nuevas por compañero, con cansancio por debajo de un cuarto de PV. Los siete juegos de recursos coinciden con la exportación. La prueba V19 comprueba 489 cuadros y conserva las exigencias de los NPC.
 
