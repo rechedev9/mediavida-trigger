@@ -5,7 +5,10 @@ import { campaignMap } from "../data/timeline";
 import { drawLanStomp } from "./lan-pulse";
 import { drawLanDirection, shadeLanRunner } from "./lan-direction";
 import { drawLanContactShadow, lanActorLight } from "./lan-reflection";
+import { drawCuevaArt } from "./cueva-art";
+import { drawNpcPairs } from "./npc-pairs";
 import { drawScenery, drawTimeline } from "./timeline-art";
+import { crossesEra, PortalCrossing } from "./portal-crossing";
 import {
   bannerAlpha,
   drawEncounterRadii,
@@ -48,7 +51,7 @@ import { reward } from "./tactics/rewards";
 import { writeBack } from "./tactics/outcome";
 import { frame } from "./tactics/framing";
 import { milestones } from "./tactics/milestone";
-import { choose, say } from "./dialogue";
+import { choose, dialoguePose, say } from "./dialogue";
 import { EndingScene } from "./ending";
 import { fadeTo, game, shake } from "./game";
 import { GameOverScene } from "./gameover";
@@ -150,6 +153,7 @@ export class FieldScene implements Scene, ScriptApi {
   private defeated = new Set<string>();
   private cooldown = 0;
   private busy = 0;
+  private crossing: PortalCrossing | undefined;
   private banner = 0;
   private cam = { x: 0, y: 0 };
   private firedTriggers = new Set<string>();
@@ -826,6 +830,14 @@ export class FieldScene implements Scene, ScriptApi {
 
   draw(ctx: CanvasRenderingContext2D): void {
     this.drawWorld(ctx);
+    if (this.crossing) {
+      this.crossing.draw(
+        ctx,
+        this.player.x - Math.round(this.cam.x),
+        this.player.y - 16 - Math.round(this.cam.y),
+      );
+      return;
+    }
     const talking = this.isTalking();
     if (this.banner > 0) {
       const title = this.map.name;
@@ -914,6 +926,7 @@ export class FieldScene implements Scene, ScriptApi {
     const x1 = Math.min(this.w, Math.ceil((camX + SCREEN_W) / TILE) + 1);
     const y1 = Math.min(this.h, Math.ceil((camY + SCREEN_H) / TILE) + 1);
     const time = game.time;
+    const tileTime = this.state.settings.reducedMotion ? 0 : time;
     for (let y = y0; y < y1; y++) {
       for (let x = x0; x < x1; x++) {
         const c = this.cells[y]?.[x];
@@ -922,7 +935,7 @@ export class FieldScene implements Scene, ScriptApi {
             name: c.draw,
             x: x * TILE - camX,
             y: y * TILE - camY,
-            time,
+            time: tileTime,
             solid: c.solid,
           });
       }
@@ -933,7 +946,7 @@ export class FieldScene implements Scene, ScriptApi {
         name: "save",
         x: s.x * TILE - camX,
         y: s.y * TILE - camY,
-        time,
+        time: tileTime,
         solid: false,
       });
     }
@@ -943,7 +956,7 @@ export class FieldScene implements Scene, ScriptApi {
         name: open ? "chest-open" : "chest",
         x: c.x * TILE - camX,
         y: c.y * TILE - camY,
-        time,
+        time: tileTime,
         solid: true,
       });
     }
@@ -951,6 +964,13 @@ export class FieldScene implements Scene, ScriptApi {
     drawTimeline(ctx, this.map, this.state, camX, camY, time);
     if (this.map.id === "lan") drawLanDirection(ctx, this.state, camX, camY);
     drawScenery(ctx, this.map, this.state, camX, camY, time);
+    drawNpcPairs(ctx, this.map, this.state, camX, camY, time, this.busy > 0 || this.isTalking());
+    if (this.map.id === "cueva") {
+      drawCuevaArt(ctx, this.map, this.state, camX, camY, time, {
+        x: this.player.x,
+        y: this.player.y,
+      });
+    }
     if (this.lanStompRemaining > 0) {
       drawLanStomp(ctx, this.map, this.state, camX, camY, time, this.lanStompRemaining);
     }
@@ -985,6 +1005,7 @@ export class FieldScene implements Scene, ScriptApi {
     const actors: Actor[] = opts.actors
       ? [...this.npcs.filter((n) => n.visible && n.sheet), ...this.followers, this.player]
       : [];
+    const speaker = dialoguePose(actors);
     for (const a of actors) {
       const x = a.x - camX;
       const y = a.y - camY;
@@ -1012,7 +1033,7 @@ export class FieldScene implements Scene, ScriptApi {
       drawShadow(ctx, { x, y, w: 12 });
     }
     for (const a of actors) {
-      const { tag, flip } = facingTag(a);
+      const { tag, flip } = speaker?.actor === a ? speaker : facingTag(a);
       const light =
         this.map.id === "lan"
           ? lanActorLight(this.map, this.state, { x: a.x, y: a.y }, time)
@@ -1045,7 +1066,7 @@ export class FieldScene implements Scene, ScriptApi {
             name: c.draw,
             x: x * TILE - camX,
             y: y * TILE - camY,
-            time,
+            time: tileTime,
             solid: false,
           });
       }
@@ -1056,13 +1077,14 @@ export class FieldScene implements Scene, ScriptApi {
   private drawOver(o: { ctx: CanvasRenderingContext2D; set: Tileset; front: boolean }): void {
     const camX = Math.round(this.cam.x);
     const camY = Math.round(this.cam.y);
+    const tileTime = this.state.settings.reducedMotion ? 0 : game.time;
     this.over.forEach((row, y) =>
       row.forEach((name, x) => {
         if (!name || tileIsOver(o.set, name) !== o.front) return;
         const px = x * TILE - camX;
         const py = y * TILE - camY;
         if (px <= -TILE || py <= -TILE || px >= SCREEN_W || py >= SCREEN_H) return;
-        drawTile(o.ctx, o.set, { name, x: px, y: py, time: game.time, solid: false });
+        drawTile(o.ctx, o.set, { name, x: px, y: py, time: tileTime, solid: false });
       }),
     );
   }
@@ -1195,9 +1217,23 @@ export class FieldScene implements Scene, ScriptApi {
   }
 
   async warp(o: { map: string; x: number; y: number; dir?: Dir }): Promise<void> {
-    await this.fadeOut(0.3);
-    await this.load({ map: o.map, x: o.x, y: o.y, dir: o.dir ?? this.player.dir });
-    await this.fadeIn(0.3);
+    const destination = { ...o, dir: o.dir ?? this.player.dir };
+    if (crossesEra(this.map.id, o.map)) {
+      const crossing = new PortalCrossing();
+      this.crossing = crossing;
+      try {
+        // Keep the old map intact until the destination can be drawn, even on a cut.
+        await Promise.all([loadTileset(mapDef(o.map).tileset), crossing.play(false)]);
+        await this.load(destination);
+        await crossing.play(true);
+      } finally {
+        this.crossing = undefined;
+      }
+    } else {
+      await this.fadeOut(0.3);
+      await this.load(destination);
+      await this.fadeIn(0.3);
+    }
     this.arrive();
   }
 

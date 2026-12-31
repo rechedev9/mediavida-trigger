@@ -1,6 +1,6 @@
 import { playMusic } from "../audio/audio";
 import { memberName, PARTY } from "../data/party";
-import { endingReactions, epilogue } from "../data/timeline";
+import { endingReactions, epilogue, timeline } from "../data/timeline";
 import { drawText, measureText } from "../engine/gfx";
 import { wasPressed } from "../engine/input";
 import type { Scene } from "../engine/scene";
@@ -9,6 +9,7 @@ import { drawTile, TILE, loadTileset, type Tileset } from "../engine/tilemap";
 import { game, reducedMotion } from "./game";
 import { drawActor } from "./sprites";
 import type { GameState } from "./state";
+import { drawThread, threadAlly } from "./thread-art";
 
 export type CreditLine = { text: string; color?: string; gap?: number; member?: string };
 
@@ -495,6 +496,8 @@ export class EndingScene implements Scene {
   private lan?: Tileset;
   private party = PARTY.filter((m) => game.state.members[m.id]);
   private lines = creditLines(game.state);
+  private route = timeline(game.state);
+  private ally = threadAlly(game.state);
   private endScroll = creditScroll(this.lines);
 
   onEnter(): void {
@@ -550,7 +553,23 @@ export class EndingScene implements Scene {
       ctx.fillStyle = i % 4 === 0 ? "#f88820" : "#484868";
       ctx.fillRect(x, y, 1, 1);
     }
-    for (const line of creditLayout(this.lines, this.scroll())) {
+    const scroll = this.scroll();
+    // Leave the stage before the first line reaches the tallest ally (80 px).
+    if (this.route && scroll < BAND - 88) {
+      ctx.globalAlpha = reducedMotion() ? 1 : Math.min(1, (BAND - 88 - scroll) / 16);
+      drawThread(ctx, this.route, this.ally ? 82 : 128, 48);
+      if (this.ally)
+        drawActor(ctx, {
+          sheet: `enemies/${this.ally}`,
+          tag: "idle",
+          t: reducedMotion() ? 0 : this.t,
+          x: 174,
+          y: 84,
+          color: "#c8e8a8",
+        });
+      ctx.globalAlpha = 1;
+    }
+    for (const line of creditLayout(this.lines, scroll)) {
       if (line.fade <= 0) continue;
       ctx.globalAlpha = line.fade;
       drawText(ctx, line.text, {

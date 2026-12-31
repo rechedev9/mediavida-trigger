@@ -1,4 +1,5 @@
 import type { MusicId, SfxId } from "../audio/audio";
+import type { ThreadRoute } from "../data/timeline";
 import type { Dir } from "../data/types";
 import type { GameState } from "./state";
 
@@ -51,6 +52,8 @@ export interface ScriptApi {
     who: string | null;
     text: string;
     choices: string[];
+    /** Preview only: the route is saved after confirmation. */
+    threadRoute?: ThreadRoute;
     /** Option focused when the selector opens. */
     preselect?: number;
     /** Only explicit safe exits can resolve a cancelled choice. */

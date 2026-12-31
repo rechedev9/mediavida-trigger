@@ -2,7 +2,9 @@ import { expect, spyOn, test } from "bun:test";
 import { mapDef } from "../src/data/maps";
 import { epilogue, timeline } from "../src/data/timeline";
 import * as tiles from "../src/engine/tilemap";
+import { Timers } from "../src/engine/tween";
 import { FieldScene } from "../src/game/field";
+import { game } from "../src/game/game";
 import { joinParty, newGame } from "../src/game/state";
 
 // Recorrido de guiones: FieldScene resuelve portales, visibilidad y encuentros.
@@ -153,9 +155,17 @@ for (const [signed, surrender, title] of [
       columns: 16,
       tiles: new Map(),
     });
+    // Sin bucle de juego, avanzar cada mitad del CRT en un reloj aislado.
+    const clock = new Timers();
+    const tween = spyOn(game.timers, "tween").mockImplementation((seconds, step, ease) => {
+      const done = clock.tween(seconds, step, ease);
+      clock.update(seconds);
+      return done;
+    });
     try {
       expect(await openRoute(signed, surrender)).toEqual([title]);
     } finally {
+      tween.mockRestore();
       load.mockRestore();
     }
   });

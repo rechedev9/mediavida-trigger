@@ -34,6 +34,9 @@ type Guest = { x: number; y: number; style: number; reacts: boolean; phase: numb
 // PC 07: el puesto desenchufado junto a Mystee y la última silla reservada (H).
 const RESERVED = new Set(["9,10", "10,13"]);
 
+/** Silla junto a zh3rox para la pareja que comenta la partida (escena V61). */
+export const LAN_PAIR_SEAT = { x: 20, y: 13 } as const;
+
 function reactionFor(s: GameState): Reaction {
   if (!s.flags["lan-boss"]) return "waiting";
   switch (timeline(s)) {
@@ -327,8 +330,9 @@ export function drawLanGuests(
   const repaired = !!s.flags.repaired;
   drawLanDesks(ctx, map, cx, cy);
   for (const guest of buildGuests(map)) {
-    // Conservar los gestos y las fases de los demás puestos.
+    // Conservar los gestos y las fases de los demás puestos; la pareja tiene su escena.
     if (abandonedSeat(guest.x, guest.y)) continue;
+    if (guest.x === LAN_PAIR_SEAT.x && guest.y === LAN_PAIR_SEAT.y) continue;
     const ox = Math.round(guest.x * TILE - cx);
     const oy = Math.round(guest.y * TILE - cy);
     if (ox + TILE <= 0 || oy + TILE <= 0 || ox >= SCREEN_W || oy >= SCREEN_H) continue;

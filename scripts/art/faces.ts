@@ -1,6 +1,7 @@
 import { CHARACTERS } from "../../art/src/chars/index";
 import { FACE_TEMPLATE } from "../../art/src/chars/face-template";
 import { CHAR_KEY } from "../../art/src/chars/key";
+import { mysteeFarewell, tuteDoubt } from "../../art/src/faces/acting";
 import type { CharDef, FaceDef, FacePart } from "../../art/src/types";
 import { Canvas, parseGrid } from "./canvas";
 import type { SpriteSpec } from "./sprite";
@@ -39,10 +40,10 @@ const VARIANT_PARTS: Readonly<
 > = {
   novato: { preocupacion: PREOCUPACION, alegria: ALEGRIA },
   stiles: { preocupacion: PREOCUPACION, alegria: ALEGRIA },
-  tute07011988: { preocupacion: PREOCUPACION, alegria: ALEGRIA },
+  tute07011988: { preocupacion: tuteDoubt, alegria: ALEGRIA },
   don_verde: { preocupacion: PREOCUPACION, alegria: ALEGRIA },
   cryoned: { preocupacion: PREOCUPACION, alegria: ALEGRIA },
-  mystee: { preocupacion: PREOCUPACION, alegria: ALEGRIA },
+  mystee: { preocupacion: PREOCUPACION, alegria: mysteeFarewell },
   xboss: { preocupacion: PREOCUPACION, alegria: ALEGRIA },
 };
 

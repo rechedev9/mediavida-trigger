@@ -6,230 +6,266 @@ Sheets are `public/assets/tiles/<set>.png`, 16x16 tiles, 16 per row. `index` is 
 animated tiles use the following frames. Edge sets (`<prefix>-n` ... `-ise`) blend two grounds:
 the plain suffix is the side where the outer ground shows, `i*` tiles are inner corners.
 
-## plaza (77 tiles, 135 frames)
+## plaza (83 tiles, 141 frames)
 
-| index | name             | flags         | description                                                           |
-| ----- | ---------------- | ------------- | --------------------------------------------------------------------- |
-| 0     | `chest`          | solid         | Closed treasure chest (drawn over the ground)                         |
-| 1     | `chest-open`     | solid         | Opened treasure chest                                                 |
-| 2     | `save`           | anim 4        | Save point: a pinned thread card hovering over a glowing ring         |
-| 6     | `grass`          |               | Short grass with tufts                                                |
-| 7     | `grass-2`        |               | Grass variant, mix it in to break repeats                             |
-| 8     | `grass-flower`   |               | Grass with small flowers                                              |
-| 9     | `grass-flower-2` |               | Grass with flowers, variant                                           |
-| 10    | `path`           |               | Packed dirt path                                                      |
-| 11    | `path-2`         |               | Dirt path variant with pebbles                                        |
-| 12    | `stone`          |               | Plaza paving stones                                                   |
-| 13    | `stone-2`        |               | Paving variant                                                        |
-| 14    | `water`          | solid, anim 4 | Pond water                                                            |
-| 18    | `path-n`         |               | Dirt path meeting grass: north border                                 |
-| 19    | `path-s`         |               | Dirt path meeting grass: south border                                 |
-| 20    | `path-w`         |               | Dirt path meeting grass: west border                                  |
-| 21    | `path-e`         |               | Dirt path meeting grass: east border                                  |
-| 22    | `path-nw`        |               | Dirt path meeting grass: outer corner NW                              |
-| 23    | `path-ne`        |               | Dirt path meeting grass: outer corner NE                              |
-| 24    | `path-sw`        |               | Dirt path meeting grass: outer corner SW                              |
-| 25    | `path-se`        |               | Dirt path meeting grass: outer corner SE                              |
-| 26    | `path-inw`       |               | Dirt path meeting grass: inner corner, notch NW                       |
-| 27    | `path-ine`       |               | Dirt path meeting grass: inner corner, notch NE                       |
-| 28    | `path-isw`       |               | Dirt path meeting grass: inner corner, notch SW                       |
-| 29    | `path-ise`       |               | Dirt path meeting grass: inner corner, notch SE                       |
-| 30    | `paving-n`       |               | Paving meeting grass: north border                                    |
-| 31    | `paving-s`       |               | Paving meeting grass: south border                                    |
-| 32    | `paving-w`       |               | Paving meeting grass: west border                                     |
-| 33    | `paving-e`       |               | Paving meeting grass: east border                                     |
-| 34    | `paving-nw`      |               | Paving meeting grass: outer corner NW                                 |
-| 35    | `paving-ne`      |               | Paving meeting grass: outer corner NE                                 |
-| 36    | `paving-sw`      |               | Paving meeting grass: outer corner SW                                 |
-| 37    | `paving-se`      |               | Paving meeting grass: outer corner SE                                 |
-| 38    | `paving-inw`     |               | Paving meeting grass: inner corner, notch NW                          |
-| 39    | `paving-ine`     |               | Paving meeting grass: inner corner, notch NE                          |
-| 40    | `paving-isw`     |               | Paving meeting grass: inner corner, notch SW                          |
-| 41    | `paving-ise`     |               | Paving meeting grass: inner corner, notch SE                          |
-| 42    | `shore-n`        | solid, anim 4 | Pond water meeting grass: north border                                |
-| 46    | `shore-s`        | solid, anim 4 | Pond water meeting grass: south border                                |
-| 50    | `shore-w`        | solid, anim 4 | Pond water meeting grass: west border                                 |
-| 54    | `shore-e`        | solid, anim 4 | Pond water meeting grass: east border                                 |
-| 58    | `shore-nw`       | solid, anim 4 | Pond water meeting grass: outer corner NW                             |
-| 62    | `shore-ne`       | solid, anim 4 | Pond water meeting grass: outer corner NE                             |
-| 66    | `shore-sw`       | solid, anim 4 | Pond water meeting grass: outer corner SW                             |
-| 70    | `shore-se`       | solid, anim 4 | Pond water meeting grass: outer corner SE                             |
-| 74    | `shore-inw`      | solid, anim 4 | Pond water meeting grass: inner corner, notch NW                      |
-| 78    | `shore-ine`      | solid, anim 4 | Pond water meeting grass: inner corner, notch NE                      |
-| 82    | `shore-isw`      | solid, anim 4 | Pond water meeting grass: inner corner, notch SW                      |
-| 86    | `shore-ise`      | solid, anim 4 | Pond water meeting grass: inner corner, notch SE                      |
-| 90    | `wall`           | solid         | Half-timbered plaster wall                                            |
-| 91    | `window`         | solid         | Wall with shuttered window and flower box                             |
-| 92    | `door`           |               | Wooden door, lower half (walkable, use for warps; put door-top above) |
-| 93    | `door-top`       | solid         | Upper half of the door under a raised eave                            |
-| 94    | `roof-peak`      | solid         | Roof ridge, top row of a roof                                         |
-| 95    | `roof`           | solid         | Clay shingle roof, tiles vertically                                   |
-| 96    | `roof-edge`      | solid, over   | Bottom row of a roof with the eave                                    |
-| 97    | `tree`           | solid         | Tree trunk and lower crown (put tree-top above)                       |
-| 98    | `tree-top`       | over          | Tree crown, drawn over characters                                     |
-| 99    | `bush`           | solid         | Round bush with berries                                               |
-| 100   | `fence`          | solid         | Wooden fence, tiles horizontally                                      |
-| 101   | `counter`        | solid         | Market stall counter with produce                                     |
-| 102   | `counter-l`      | solid         | Market counter, left end                                              |
-| 103   | `counter-r`      | solid         | Market counter, right end                                             |
-| 104   | `awning`         |               | Striped stall awning, drawn behind the stall keeper                   |
-| 105   | `awning-l`       |               | Awning, left end                                                      |
-| 106   | `awning-r`       |               | Awning, right end                                                     |
-| 107   | `lamp`           | solid         | Iron street lamp                                                      |
-| 108   | `fountain`       | solid, anim 4 | Small one-tile fountain on paving                                     |
-| 112   | `fountain-nw`    | solid, anim 4 | Big 2x2 fountain, NW quarter                                          |
-| 116   | `fountain-ne`    | solid, anim 4 | Big 2x2 fountain, NE quarter                                          |
-| 120   | `fountain-sw`    | solid, anim 4 | Big 2x2 fountain, SW quarter                                          |
-| 124   | `fountain-se`    | solid, anim 4 | Big 2x2 fountain, SE quarter                                          |
-| 128   | `sign`           | solid         | Wooden notice board                                                   |
-| 129   | `banner`         | solid, anim 2 | Fair banner on a pole                                                 |
-| 131   | `barrel`         | solid         | Wooden barrel                                                         |
-| 132   | `crate`          | solid         | Wooden crate                                                          |
-| 133   | `flowerbed`      | solid         | Stone planter with flowers                                            |
-| 134   | `rock`           | solid         | Boulder                                                               |
+| index | name              | flags         | description                                                                    |
+| ----- | ----------------- | ------------- | ------------------------------------------------------------------------------ |
+| 0     | `chest`           | solid         | Closed treasure chest (drawn over the ground)                                  |
+| 1     | `chest-open`      | solid         | Opened treasure chest                                                          |
+| 2     | `save`            | anim 4        | Save point: a pinned thread card hovering over a glowing ring                  |
+| 6     | `grass`           |               | Short grass with tufts                                                         |
+| 7     | `grass-2`         |               | Grass variant, mix it in to break repeats                                      |
+| 8     | `grass-flower`    |               | Grass with small flowers                                                       |
+| 9     | `grass-flower-2`  |               | Grass with flowers, variant                                                    |
+| 10    | `path`            |               | Packed dirt path                                                               |
+| 11    | `path-2`          |               | Dirt path variant with pebbles                                                 |
+| 12    | `stone`           |               | Plaza paving stones                                                            |
+| 13    | `stone-2`         |               | Paving variant                                                                 |
+| 14    | `water`           | solid, anim 4 | Pond water                                                                     |
+| 18    | `path-n`          |               | Dirt path meeting grass: north border                                          |
+| 19    | `path-s`          |               | Dirt path meeting grass: south border                                          |
+| 20    | `path-w`          |               | Dirt path meeting grass: west border                                           |
+| 21    | `path-e`          |               | Dirt path meeting grass: east border                                           |
+| 22    | `path-nw`         |               | Dirt path meeting grass: outer corner NW                                       |
+| 23    | `path-ne`         |               | Dirt path meeting grass: outer corner NE                                       |
+| 24    | `path-sw`         |               | Dirt path meeting grass: outer corner SW                                       |
+| 25    | `path-se`         |               | Dirt path meeting grass: outer corner SE                                       |
+| 26    | `path-inw`        |               | Dirt path meeting grass: inner corner, notch NW                                |
+| 27    | `path-ine`        |               | Dirt path meeting grass: inner corner, notch NE                                |
+| 28    | `path-isw`        |               | Dirt path meeting grass: inner corner, notch SW                                |
+| 29    | `path-ise`        |               | Dirt path meeting grass: inner corner, notch SE                                |
+| 30    | `paving-n`        |               | Paving meeting grass: north border                                             |
+| 31    | `paving-s`        |               | Paving meeting grass: south border                                             |
+| 32    | `paving-w`        |               | Paving meeting grass: west border                                              |
+| 33    | `paving-e`        |               | Paving meeting grass: east border                                              |
+| 34    | `paving-nw`       |               | Paving meeting grass: outer corner NW                                          |
+| 35    | `paving-ne`       |               | Paving meeting grass: outer corner NE                                          |
+| 36    | `paving-sw`       |               | Paving meeting grass: outer corner SW                                          |
+| 37    | `paving-se`       |               | Paving meeting grass: outer corner SE                                          |
+| 38    | `paving-inw`      |               | Paving meeting grass: inner corner, notch NW                                   |
+| 39    | `paving-ine`      |               | Paving meeting grass: inner corner, notch NE                                   |
+| 40    | `paving-isw`      |               | Paving meeting grass: inner corner, notch SW                                   |
+| 41    | `paving-ise`      |               | Paving meeting grass: inner corner, notch SE                                   |
+| 42    | `shore-n`         | solid, anim 4 | Pond water meeting grass: north border                                         |
+| 46    | `shore-s`         | solid, anim 4 | Pond water meeting grass: south border                                         |
+| 50    | `shore-w`         | solid, anim 4 | Pond water meeting grass: west border                                          |
+| 54    | `shore-e`         | solid, anim 4 | Pond water meeting grass: east border                                          |
+| 58    | `shore-nw`        | solid, anim 4 | Pond water meeting grass: outer corner NW                                      |
+| 62    | `shore-ne`        | solid, anim 4 | Pond water meeting grass: outer corner NE                                      |
+| 66    | `shore-sw`        | solid, anim 4 | Pond water meeting grass: outer corner SW                                      |
+| 70    | `shore-se`        | solid, anim 4 | Pond water meeting grass: outer corner SE                                      |
+| 74    | `shore-inw`       | solid, anim 4 | Pond water meeting grass: inner corner, notch NW                               |
+| 78    | `shore-ine`       | solid, anim 4 | Pond water meeting grass: inner corner, notch NE                               |
+| 82    | `shore-isw`       | solid, anim 4 | Pond water meeting grass: inner corner, notch SW                               |
+| 86    | `shore-ise`       | solid, anim 4 | Pond water meeting grass: inner corner, notch SE                               |
+| 90    | `wall`            | solid         | Half-timbered plaster wall                                                     |
+| 91    | `window`          | solid         | Wall with shuttered window and flower box                                      |
+| 92    | `door`            |               | Wooden door, lower half (walkable, use for warps; put door-top above)          |
+| 93    | `door-top`        | solid         | Upper half of the door under a raised eave                                     |
+| 94    | `roof-peak`       | solid         | Roof ridge, top row of a roof                                                  |
+| 95    | `roof`            | solid         | Clay shingle roof, tiles vertically                                            |
+| 96    | `roof-edge`       | solid, over   | Bottom row of a roof with the eave                                             |
+| 97    | `tree`            | solid         | Tree trunk and lower crown (put tree-top above)                                |
+| 98    | `tree-top`        | over          | Tree crown, drawn over characters                                              |
+| 99    | `bough`           |               | Offset side branch behind the crown                                            |
+| 100   | `fruit-bough`     |               | Drooping branch with two ripe oranges                                          |
+| 101   | `dove`            |               | Pied pigeon looking toward the fountain                                        |
+| 102   | `peck`            |               | Pigeon pecking at the paving                                                   |
+| 103   | `bush`            | solid         | Round bush with berries                                                        |
+| 104   | `fence`           | solid         | Wooden fence, tiles horizontally                                               |
+| 105   | `counter`         | solid         | Market stall counter with produce                                              |
+| 106   | `counter-l`       | solid         | Market counter, left end                                                       |
+| 107   | `counter-r`       | solid         | Market counter, right end                                                      |
+| 108   | `awning`          |               | Striped stall awning, drawn behind the stall keeper                            |
+| 109   | `awning-l`        |               | Awning, left end                                                               |
+| 110   | `awning-r`        |               | Awning, right end                                                              |
+| 111   | `fountain-awning` |               | Striped awning of the stall beside the fountain, with a blue scalloped valance |
+| 112   | `fountain-stall`  | solid         | Fair stall beside the fountain, counter with blue-striped cloth                |
+| 113   | `lamp`            | solid         | Iron street lamp                                                               |
+| 114   | `fountain`        | solid, anim 4 | Small one-tile fountain on paving                                              |
+| 118   | `fountain-nw`     | solid, anim 4 | Big 2x2 fountain, NW quarter                                                   |
+| 122   | `fountain-ne`     | solid, anim 4 | Big 2x2 fountain, NE quarter                                                   |
+| 126   | `fountain-sw`     | solid, anim 4 | Big 2x2 fountain, SW quarter                                                   |
+| 130   | `fountain-se`     | solid, anim 4 | Big 2x2 fountain, SE quarter                                                   |
+| 134   | `sign`            | solid         | Wooden notice board                                                            |
+| 135   | `banner`          | solid, anim 2 | Fair banner on a pole                                                          |
+| 137   | `barrel`          | solid         | Wooden barrel                                                                  |
+| 138   | `crate`           | solid         | Wooden crate                                                                   |
+| 139   | `flowerbed`       | solid         | Stone planter with flowers                                                     |
+| 140   | `rock`            | solid         | Boulder                                                                        |
 
-## lan (42 tiles, 56 frames)
+## lan (63 tiles, 77 frames)
 
-| index | name         | flags         | description                                                   |
-| ----- | ------------ | ------------- | ------------------------------------------------------------- |
-| 0     | `chest`      | solid         | Closed treasure chest (drawn over the ground)                 |
-| 1     | `chest-open` | solid         | Opened treasure chest                                         |
-| 2     | `save`       | anim 4        | Save point: a pinned thread card hovering over a glowing ring |
-| 6     | `floor`      |               | Hall floor tiles                                              |
-| 7     | `floor-2`    |               | Hall floor, scuffed variant                                   |
-| 8     | `carpet`     |               | Orange runner carpet                                          |
-| 9     | `carpet-n`   |               | Carpet meeting floor: north border                            |
-| 10    | `carpet-s`   |               | Carpet meeting floor: south border                            |
-| 11    | `carpet-w`   |               | Carpet meeting floor: west border                             |
-| 12    | `carpet-e`   |               | Carpet meeting floor: east border                             |
-| 13    | `carpet-nw`  |               | Carpet meeting floor: outer corner NW                         |
-| 14    | `carpet-ne`  |               | Carpet meeting floor: outer corner NE                         |
-| 15    | `carpet-sw`  |               | Carpet meeting floor: outer corner SW                         |
-| 16    | `carpet-se`  |               | Carpet meeting floor: outer corner SE                         |
-| 17    | `carpet-inw` |               | Carpet meeting floor: inner corner, notch NW                  |
-| 18    | `carpet-ine` |               | Carpet meeting floor: inner corner, notch NE                  |
-| 19    | `carpet-isw` |               | Carpet meeting floor: inner corner, notch SW                  |
-| 20    | `carpet-ise` |               | Carpet meeting floor: inner corner, notch SE                  |
-| 21    | `wall-top`   | solid         | Top of a wall, seen from above                                |
-| 22    | `wall`       | solid         | Hall wall with an orange stripe                               |
-| 23    | `poster`     | solid         | Wall with a game poster                                       |
-| 24    | `poster-2`   | solid         | Wall with a tournament poster                                 |
-| 25    | `door`       |               | Metal hall door with exit light (tiles side by side)          |
-| 26    | `desk-pc`    | solid, anim 4 | Desk with a PC, the monitor scrolls text                      |
-| 30    | `desk-pc-2`  | solid, anim 4 | Desk with a PC running a game                                 |
-| 34    | `desk`       | solid         | Desk with pizza box and cans                                  |
-| 35    | `chair`      |               | Gaming chair seen from behind                                 |
-| 36    | `cable`      |               | Cables taped across the floor                                 |
-| 37    | `cable-v`    |               | Cables running north to south                                 |
-| 38    | `crt`        | solid, anim 2 | Old beige CRT monitor                                         |
-| 40    | `server`     | solid, anim 4 | Server rack with blinking lights, tiles in any direction      |
-| 44    | `crate`      | solid         | Flight case for hardware                                      |
-| 45    | `bar`        | solid         | Bar counter with drinks                                       |
-| 46    | `bar-top`    | solid         | Bar counter top only, for long north-south runs               |
-| 47    | `stage`      |               | Wooden stage boards                                           |
-| 48    | `stage-2`    |               | Stage boards variant                                          |
-| 49    | `stage-edge` | solid         | Front lip of the stage with lights                            |
-| 50    | `speaker`    | solid         | PA speaker                                                    |
-| 51    | `plant`      | solid         | Potted plant                                                  |
-| 52    | `bin`        | solid         | Rubbish bin                                                   |
-| 53    | `vending`    | solid, anim 2 | Vending machine                                               |
-| 55    | `pizza`      |               | Pizza box on the floor                                        |
+| index | name                | flags         | description                                                       |
+| ----- | ------------------- | ------------- | ----------------------------------------------------------------- |
+| 0     | `chest`             | solid         | Closed treasure chest (drawn over the ground)                     |
+| 1     | `chest-open`        | solid         | Opened treasure chest                                             |
+| 2     | `save`              | anim 4        | Save point: a pinned thread card hovering over a glowing ring     |
+| 6     | `floor`             |               | Hall floor tiles                                                  |
+| 7     | `floor-2`           |               | Hall floor, scuffed variant                                       |
+| 8     | `carpet`            |               | Orange runner carpet                                              |
+| 9     | `carpet-n`          |               | Carpet meeting floor: north border                                |
+| 10    | `carpet-s`          |               | Carpet meeting floor: south border                                |
+| 11    | `carpet-w`          |               | Carpet meeting floor: west border                                 |
+| 12    | `carpet-e`          |               | Carpet meeting floor: east border                                 |
+| 13    | `carpet-nw`         |               | Carpet meeting floor: outer corner NW                             |
+| 14    | `carpet-ne`         |               | Carpet meeting floor: outer corner NE                             |
+| 15    | `carpet-sw`         |               | Carpet meeting floor: outer corner SW                             |
+| 16    | `carpet-se`         |               | Carpet meeting floor: outer corner SE                             |
+| 17    | `carpet-inw`        |               | Carpet meeting floor: inner corner, notch NW                      |
+| 18    | `carpet-ine`        |               | Carpet meeting floor: inner corner, notch NE                      |
+| 19    | `carpet-isw`        |               | Carpet meeting floor: inner corner, notch SW                      |
+| 20    | `carpet-ise`        |               | Carpet meeting floor: inner corner, notch SE                      |
+| 21    | `wall-top`          | solid         | Top of a wall, seen from above                                    |
+| 22    | `wall`              | solid         | Hall wall with an orange stripe                                   |
+| 23    | `poster`            | solid         | Wall with an HDA clan recruitment poster                          |
+| 24    | `poster-2`          | solid         | Wall with a KOS clan poster                                       |
+| 25    | `door`              |               | Metal hall door with exit light (tiles side by side)              |
+| 26    | `desk-pc`           | solid, anim 4 | Desk with a PC, the monitor scrolls text                          |
+| 30    | `desk-pc-2`         | solid, anim 4 | Desk with a PC running a game                                     |
+| 34    | `desk`              | solid         | Desk with pizza box and cans                                      |
+| 35    | `chair`             |               | Gaming chair seen from behind                                     |
+| 36    | `cable`             |               | Green network cable with an RJ45 coupler across the floor         |
+| 37    | `cable-v`           |               | Green network cable running north to south with an RJ45 coupler   |
+| 38    | `crt`               | solid, anim 2 | Old beige CRT monitor                                             |
+| 40    | `server`            | solid, anim 4 | Server rack with blinking lights, tiles in any direction          |
+| 44    | `crate`             | solid         | Flight case for hardware                                          |
+| 45    | `bar`               | solid         | Bar counter with a chorizo sandwich and a soda can                |
+| 46    | `bar-top`           | solid         | Bar counter top with a chorizo sandwich and a soda can            |
+| 47    | `stage`             |               | Wooden stage boards                                               |
+| 48    | `stage-2`           |               | Stage boards variant                                              |
+| 49    | `stage-edge`        | solid         | Front lip of the stage with lights                                |
+| 50    | `speaker`           | solid         | PA speaker                                                        |
+| 51    | `plant`             | solid         | Potted plant                                                      |
+| 52    | `bin`               | solid         | Rubbish bin                                                       |
+| 53    | `vending`           | solid, anim 2 | Vending machine                                                   |
+| 55    | `pizza`             |               | Pizza box on the floor                                            |
+| 56    | `desk-pc-off`       | solid         | Sleeping monitor, amber standby light                             |
+| 57    | `desk-pc-live`      | solid         | Active terminal                                                   |
+| 58    | `desk-pc-copy`      | solid         | Backup disk                                                       |
+| 59    | `desk-pc-trace`     | solid         | Tracing the signal, magnifying glass                              |
+| 60    | `desk-pc-linked`    | solid         | Mystee online, headset with boom mic                              |
+| 61    | `chair-last`        |               | Empty last-row chair with green trim                              |
+| 62    | `chair-occupied`    |               | Last-row player seen from behind, wearing headphones              |
+| 63    | `floor-pc`          |               | Dark anti-static floor under the PC rows                          |
+| 64    | `bar-floor`         |               | Warm checker floor around the bar                                 |
+| 65    | `stage-step`        |               | Wooden step along the stage front                                 |
+| 66    | `stage-step-runner` |               | Carpeted step where the aisle meets the stage                     |
+| 67    | `cable-drop`        |               | Loose cable dropping from a chair to the floor run                |
+| 68    | `cable-hub`         |               | Power strip and cable junction under the last row                 |
+| 69    | `mochila`           |               | Personal backpack next to the last-row PC                         |
+| 70    | `clan-lead`         |               | Clan table: coiled patch lead and orange pennant                  |
+| 71    | `clan-cans`         |               | Clan table: two cans and shared network cable                     |
+| 72    | `clan-hda`          |               | HDA clan banner following the wall poster                         |
+| 73    | `pizza-open`        |               | Abandoned workstation: open cardboard box with two slices missing |
+| 74    | `pizza-side`        |               | Abandoned workstation: crumpled napkin and tipped can             |
+| 75    | `tech-fan`          |               | Technical bench: exposed four-blade cooling fan                   |
+| 76    | `tech-ports`        |               | Technical bench: patch bay with status LEDs                       |
 
-## oro (89 tiles, 135 frames)
+## oro (98 tiles, 144 frames)
 
-| index | name           | flags         | description                                                               |
-| ----- | -------------- | ------------- | ------------------------------------------------------------------------- |
-| 0     | `chest`        | solid         | Closed treasure chest (drawn over the ground)                             |
-| 1     | `chest-open`   | solid         | Opened treasure chest                                                     |
-| 2     | `save`         | anim 4        | Save point: a pinned thread card hovering over a glowing ring             |
-| 6     | `grass`        |               | Golden meadow grass                                                       |
-| 7     | `grass-2`      |               | Golden grass variant                                                      |
-| 8     | `grass-flower` |               | Golden grass with flowers                                                 |
-| 9     | `path`         |               | Dirt road                                                                 |
-| 10    | `path-2`       |               | Dirt road variant                                                         |
-| 11    | `cobble`       |               | Old cobblestones                                                          |
-| 12    | `cobble-2`     |               | Cobblestones variant                                                      |
-| 13    | `water`        | solid, anim 4 | Pond water                                                                |
-| 17    | `path-n`       |               | Dirt road meeting grass: north border                                     |
-| 18    | `path-s`       |               | Dirt road meeting grass: south border                                     |
-| 19    | `path-w`       |               | Dirt road meeting grass: west border                                      |
-| 20    | `path-e`       |               | Dirt road meeting grass: east border                                      |
-| 21    | `path-nw`      |               | Dirt road meeting grass: outer corner NW                                  |
-| 22    | `path-ne`      |               | Dirt road meeting grass: outer corner NE                                  |
-| 23    | `path-sw`      |               | Dirt road meeting grass: outer corner SW                                  |
-| 24    | `path-se`      |               | Dirt road meeting grass: outer corner SE                                  |
-| 25    | `path-inw`     |               | Dirt road meeting grass: inner corner, notch NW                           |
-| 26    | `path-ine`     |               | Dirt road meeting grass: inner corner, notch NE                           |
-| 27    | `path-isw`     |               | Dirt road meeting grass: inner corner, notch SW                           |
-| 28    | `path-ise`     |               | Dirt road meeting grass: inner corner, notch SE                           |
-| 29    | `cobble-n`     |               | Cobbles meeting grass: north border                                       |
-| 30    | `cobble-s`     |               | Cobbles meeting grass: south border                                       |
-| 31    | `cobble-w`     |               | Cobbles meeting grass: west border                                        |
-| 32    | `cobble-e`     |               | Cobbles meeting grass: east border                                        |
-| 33    | `cobble-nw`    |               | Cobbles meeting grass: outer corner NW                                    |
-| 34    | `cobble-ne`    |               | Cobbles meeting grass: outer corner NE                                    |
-| 35    | `cobble-sw`    |               | Cobbles meeting grass: outer corner SW                                    |
-| 36    | `cobble-se`    |               | Cobbles meeting grass: outer corner SE                                    |
-| 37    | `cobble-inw`   |               | Cobbles meeting grass: inner corner, notch NW                             |
-| 38    | `cobble-ine`   |               | Cobbles meeting grass: inner corner, notch NE                             |
-| 39    | `cobble-isw`   |               | Cobbles meeting grass: inner corner, notch SW                             |
-| 40    | `cobble-ise`   |               | Cobbles meeting grass: inner corner, notch SE                             |
-| 41    | `shore-n`      | solid, anim 4 | Pond water meeting grass: north border                                    |
-| 45    | `shore-s`      | solid, anim 4 | Pond water meeting grass: south border                                    |
-| 49    | `shore-w`      | solid, anim 4 | Pond water meeting grass: west border                                     |
-| 53    | `shore-e`      | solid, anim 4 | Pond water meeting grass: east border                                     |
-| 57    | `shore-nw`     | solid, anim 4 | Pond water meeting grass: outer corner NW                                 |
-| 61    | `shore-ne`     | solid, anim 4 | Pond water meeting grass: outer corner NE                                 |
-| 65    | `shore-sw`     | solid, anim 4 | Pond water meeting grass: outer corner SW                                 |
-| 69    | `shore-se`     | solid, anim 4 | Pond water meeting grass: outer corner SE                                 |
-| 73    | `shore-inw`    | solid, anim 4 | Pond water meeting grass: inner corner, notch NW                          |
-| 77    | `shore-ine`    | solid, anim 4 | Pond water meeting grass: inner corner, notch NE                          |
-| 81    | `shore-isw`    | solid, anim 4 | Pond water meeting grass: inner corner, notch SW                          |
-| 85    | `shore-ise`    | solid, anim 4 | Pond water meeting grass: inner corner, notch SE                          |
-| 89    | `wall`         | solid         | Sandstone block wall                                                      |
-| 90    | `window`       | solid         | Sandstone wall with a leaded window                                       |
-| 91    | `door`         |               | Iron-banded wooden door, lower half (walkable, warps; put door-top above) |
-| 92    | `door-top`     | solid         | Upper half of the door under a raised eave                                |
-| 93    | `roof-peak`    | solid         | Roof ridge, top row of a roof                                             |
-| 94    | `roof`         | solid         | Red clay roof                                                             |
-| 95    | `roof-edge`    | solid, over   | Bottom row of a roof with the eave                                        |
-| 96    | `tree`         | solid         | Tree trunk and lower crown (tree-top goes above)                          |
-| 97    | `tree-top`     | over          | Tree crown, drawn over characters                                         |
-| 98    | `hedge`        | solid         | Trimmed hedge, tiles horizontally                                         |
-| 99    | `fence`        | solid         | Low stone fence with pillars                                              |
-| 100   | `well`         | solid, anim 2 | Village well                                                              |
-| 102   | `barrel`       | solid         | Wine barrel                                                               |
-| 103   | `bush`         | solid         | Round bush                                                                |
-| 104   | `flowerbed`    | solid         | Planter with flowers                                                      |
-| 105   | `mfloor`       |               | Mansion parquet floor                                                     |
-| 106   | `mfloor-2`     |               | Parquet variant                                                           |
-| 107   | `carpet`       |               | Red mansion carpet                                                        |
-| 108   | `carpet-n`     |               | Carpet meeting parquet: north border                                      |
-| 109   | `carpet-s`     |               | Carpet meeting parquet: south border                                      |
-| 110   | `carpet-w`     |               | Carpet meeting parquet: west border                                       |
-| 111   | `carpet-e`     |               | Carpet meeting parquet: east border                                       |
-| 112   | `carpet-nw`    |               | Carpet meeting parquet: outer corner NW                                   |
-| 113   | `carpet-ne`    |               | Carpet meeting parquet: outer corner NE                                   |
-| 114   | `carpet-sw`    |               | Carpet meeting parquet: outer corner SW                                   |
-| 115   | `carpet-se`    |               | Carpet meeting parquet: outer corner SE                                   |
-| 116   | `carpet-inw`   |               | Carpet meeting parquet: inner corner, notch NW                            |
-| 117   | `carpet-ine`   |               | Carpet meeting parquet: inner corner, notch NE                            |
-| 118   | `carpet-isw`   |               | Carpet meeting parquet: inner corner, notch SW                            |
-| 119   | `carpet-ise`   |               | Carpet meeting parquet: inner corner, notch SE                            |
-| 120   | `mwall`        | solid         | Mansion wall: damask paper over wood panels                               |
-| 121   | `mdoor`        |               | Mansion double door (walkable, warps)                                     |
-| 122   | `books`        | solid         | Tall bookshelf                                                            |
-| 123   | `painting`     | solid         | Mansion wall with a landscape painting                                    |
-| 124   | `candle`       | solid, anim 4 | Brass candelabra                                                          |
-| 128   | `table`        | solid         | Dining table top, tiles in any direction                                  |
-| 129   | `table-nw`     | solid         | 2x2 dining table, NW quarter                                              |
-| 130   | `table-ne`     | solid         | 2x2 dining table, NE quarter                                              |
-| 131   | `table-sw`     | solid         | 2x2 dining table, SW quarter                                              |
-| 132   | `table-se`     | solid         | 2x2 dining table, SE quarter                                              |
-| 133   | `safe`         | solid         | Iron safe                                                                 |
-| 134   | `armchair`     | solid         | Red velvet armchair                                                       |
+| index | name             | flags         | description                                                               |
+| ----- | ---------------- | ------------- | ------------------------------------------------------------------------- |
+| 0     | `chest`          | solid         | Closed treasure chest (drawn over the ground)                             |
+| 1     | `chest-open`     | solid         | Opened treasure chest                                                     |
+| 2     | `save`           | anim 4        | Save point: a pinned thread card hovering over a glowing ring             |
+| 6     | `grass`          |               | Golden meadow grass                                                       |
+| 7     | `grass-2`        |               | Golden grass variant                                                      |
+| 8     | `grass-flower`   |               | Golden grass with flowers                                                 |
+| 9     | `path`           |               | Dirt road                                                                 |
+| 10    | `path-2`         |               | Dirt road variant                                                         |
+| 11    | `cobble`         |               | Old cobblestones                                                          |
+| 12    | `cobble-2`       |               | Cobblestones variant                                                      |
+| 13    | `water`          | solid, anim 4 | Pond water                                                                |
+| 17    | `path-n`         |               | Dirt road meeting grass: north border                                     |
+| 18    | `path-s`         |               | Dirt road meeting grass: south border                                     |
+| 19    | `path-w`         |               | Dirt road meeting grass: west border                                      |
+| 20    | `path-e`         |               | Dirt road meeting grass: east border                                      |
+| 21    | `path-nw`        |               | Dirt road meeting grass: outer corner NW                                  |
+| 22    | `path-ne`        |               | Dirt road meeting grass: outer corner NE                                  |
+| 23    | `path-sw`        |               | Dirt road meeting grass: outer corner SW                                  |
+| 24    | `path-se`        |               | Dirt road meeting grass: outer corner SE                                  |
+| 25    | `path-inw`       |               | Dirt road meeting grass: inner corner, notch NW                           |
+| 26    | `path-ine`       |               | Dirt road meeting grass: inner corner, notch NE                           |
+| 27    | `path-isw`       |               | Dirt road meeting grass: inner corner, notch SW                           |
+| 28    | `path-ise`       |               | Dirt road meeting grass: inner corner, notch SE                           |
+| 29    | `cobble-n`       |               | Cobbles meeting grass: north border                                       |
+| 30    | `cobble-s`       |               | Cobbles meeting grass: south border                                       |
+| 31    | `cobble-w`       |               | Cobbles meeting grass: west border                                        |
+| 32    | `cobble-e`       |               | Cobbles meeting grass: east border                                        |
+| 33    | `cobble-nw`      |               | Cobbles meeting grass: outer corner NW                                    |
+| 34    | `cobble-ne`      |               | Cobbles meeting grass: outer corner NE                                    |
+| 35    | `cobble-sw`      |               | Cobbles meeting grass: outer corner SW                                    |
+| 36    | `cobble-se`      |               | Cobbles meeting grass: outer corner SE                                    |
+| 37    | `cobble-inw`     |               | Cobbles meeting grass: inner corner, notch NW                             |
+| 38    | `cobble-ine`     |               | Cobbles meeting grass: inner corner, notch NE                             |
+| 39    | `cobble-isw`     |               | Cobbles meeting grass: inner corner, notch SW                             |
+| 40    | `cobble-ise`     |               | Cobbles meeting grass: inner corner, notch SE                             |
+| 41    | `shore-n`        | solid, anim 4 | Pond water meeting grass: north border                                    |
+| 45    | `shore-s`        | solid, anim 4 | Pond water meeting grass: south border                                    |
+| 49    | `shore-w`        | solid, anim 4 | Pond water meeting grass: west border                                     |
+| 53    | `shore-e`        | solid, anim 4 | Pond water meeting grass: east border                                     |
+| 57    | `shore-nw`       | solid, anim 4 | Pond water meeting grass: outer corner NW                                 |
+| 61    | `shore-ne`       | solid, anim 4 | Pond water meeting grass: outer corner NE                                 |
+| 65    | `shore-sw`       | solid, anim 4 | Pond water meeting grass: outer corner SW                                 |
+| 69    | `shore-se`       | solid, anim 4 | Pond water meeting grass: outer corner SE                                 |
+| 73    | `shore-inw`      | solid, anim 4 | Pond water meeting grass: inner corner, notch NW                          |
+| 77    | `shore-ine`      | solid, anim 4 | Pond water meeting grass: inner corner, notch NE                          |
+| 81    | `shore-isw`      | solid, anim 4 | Pond water meeting grass: inner corner, notch SW                          |
+| 85    | `shore-ise`      | solid, anim 4 | Pond water meeting grass: inner corner, notch SE                          |
+| 89    | `wall`           | solid         | Sandstone block wall                                                      |
+| 90    | `window`         | solid         | Sandstone wall with a leaded window                                       |
+| 91    | `door`           |               | Iron-banded wooden door, lower half (walkable, warps; put door-top above) |
+| 92    | `door-top`       | solid         | Upper half of the door under a raised eave                                |
+| 93    | `roof-peak`      | solid         | Roof ridge, top row of a roof                                             |
+| 94    | `roof`           | solid         | Red clay roof                                                             |
+| 95    | `roof-edge`      | solid, over   | Bottom row of a roof with the eave                                        |
+| 96    | `tree`           | solid         | Tree trunk and lower crown (tree-top goes above)                          |
+| 97    | `tree-top`       | over          | Tree crown, drawn over characters                                         |
+| 98    | `hedge`          | solid         | Trimmed hedge, tiles horizontally                                         |
+| 99    | `fence`          | solid         | Low stone fence with pillars                                              |
+| 100   | `well`           | solid, anim 2 | Village well                                                              |
+| 102   | `barrel`         | solid         | Wine barrel                                                               |
+| 103   | `bush`           | solid         | Round bush                                                                |
+| 104   | `flowerbed`      | solid         | Planter with flowers                                                      |
+| 105   | `mfloor`         |               | Mansion parquet floor                                                     |
+| 106   | `mfloor-2`       |               | Parquet variant                                                           |
+| 107   | `carpet`         |               | Red mansion carpet                                                        |
+| 108   | `carpet-n`       |               | Carpet meeting parquet: north border                                      |
+| 109   | `carpet-s`       |               | Carpet meeting parquet: south border                                      |
+| 110   | `carpet-w`       |               | Carpet meeting parquet: west border                                       |
+| 111   | `carpet-e`       |               | Carpet meeting parquet: east border                                       |
+| 112   | `carpet-nw`      |               | Carpet meeting parquet: outer corner NW                                   |
+| 113   | `carpet-ne`      |               | Carpet meeting parquet: outer corner NE                                   |
+| 114   | `carpet-sw`      |               | Carpet meeting parquet: outer corner SW                                   |
+| 115   | `carpet-se`      |               | Carpet meeting parquet: outer corner SE                                   |
+| 116   | `carpet-inw`     |               | Carpet meeting parquet: inner corner, notch NW                            |
+| 117   | `carpet-ine`     |               | Carpet meeting parquet: inner corner, notch NE                            |
+| 118   | `carpet-isw`     |               | Carpet meeting parquet: inner corner, notch SW                            |
+| 119   | `carpet-ise`     |               | Carpet meeting parquet: inner corner, notch SE                            |
+| 120   | `mwall`          | solid         | Mansion wall: damask paper over wood panels                               |
+| 121   | `mdoor`          |               | Mansion double door (walkable, warps)                                     |
+| 122   | `books`          | solid         | Tall bookshelf                                                            |
+| 123   | `painting`       | solid         | Mansion wall with a landscape painting                                    |
+| 124   | `candle`         | solid, anim 4 | Brass candelabra                                                          |
+| 128   | `table`          | solid         | Dining table top, tiles in any direction                                  |
+| 129   | `table-nw`       | solid         | 2x2 dining table, NW quarter                                              |
+| 130   | `table-ne`       | solid         | 2x2 dining table, NE quarter                                              |
+| 131   | `table-sw`       | solid         | 2x2 dining table, SW quarter                                              |
+| 132   | `table-se`       | solid         | 2x2 dining table, SE quarter                                              |
+| 133   | `safe`           | solid         | Iron safe                                                                 |
+| 134   | `armchair`       | solid         | Red velvet armchair                                                       |
+| 135   | `stall-closed`   | solid         | Shuttered stall with a striped awning and padlock                         |
+| 136   | `signup-desk`    | solid         | Wooden signup desk with a lined sheet and blue pen                        |
+| 137   | `disk-reader`    | solid         | Disk drive with a blue floppy protruding from the slot                    |
+| 138   | `table-empty`    | solid         | Bare wooden table with a single empty paper cup                           |
+| 139   | `full-table`     | solid         | Signup table covered with paper sheets, a blue pen and cups               |
+| 140   | `empty-awning`   |               | Furled parasol over an empty table                                        |
+| 141   | `open-awning`    |               | Open red and cream striped parasol over a busy table                      |
+| 142   | `cancelled-sign` |               | A-frame notice board with a red NO on cream                               |
+| 143   | `queue-sign`     |               | A-frame notice board with red frame and dark 83                           |
 
-## fin (42 tiles, 141 frames)
+## fin (44 tiles, 143 frames)
 
 | index | name            | flags         | description                                                               |
 | ----- | --------------- | ------------- | ------------------------------------------------------------------------- |
@@ -275,52 +311,70 @@ the plain suffix is the side where the outer ground shows, `i*` tiles are inner 
 | 129   | `lamp`          | solid, anim 4 | Floating crystal lamp                                                     |
 | 133   | `crystal`       | solid, anim 4 | Crystal cluster                                                           |
 | 137   | `gear`          | anim 4        | Turning bronze gear set in the floor                                      |
+| 141   | `pad-locked`    |               | Portal pad sealed with a bright padlock on a dark seal, inactive          |
+| 142   | `pad-ready`     |               | Portal pad open and ready, bright upward arrow                            |
 
-## futuro (41 tiles, 57 frames)
+## futuro (57 tiles, 109 frames)
 
-| index | name         | flags         | description                                                   |
-| ----- | ------------ | ------------- | ------------------------------------------------------------- |
-| 0     | `chest`      | solid         | Closed treasure chest (drawn over the ground)                 |
-| 1     | `chest-open` | solid         | Opened treasure chest                                         |
-| 2     | `save`       | anim 4        | Save point: a pinned thread card hovering over a glowing ring |
-| 6     | `metal`      |               | Riveted metal floor plates                                    |
-| 7     | `metal-2`    |               | Metal floor grating                                           |
-| 8     | `rust`       |               | Rusty floor plates                                            |
-| 9     | `rust-n`     |               | Rust patch fading into clean plates: north border             |
-| 10    | `rust-s`     |               | Rust patch fading into clean plates: south border             |
-| 11    | `rust-w`     |               | Rust patch fading into clean plates: west border              |
-| 12    | `rust-e`     |               | Rust patch fading into clean plates: east border              |
-| 13    | `rust-nw`    |               | Rust patch fading into clean plates: outer corner NW          |
-| 14    | `rust-ne`    |               | Rust patch fading into clean plates: outer corner NE          |
-| 15    | `rust-sw`    |               | Rust patch fading into clean plates: outer corner SW          |
-| 16    | `rust-se`    |               | Rust patch fading into clean plates: outer corner SE          |
-| 17    | `rust-inw`   |               | Rust patch fading into clean plates: inner corner, notch NW   |
-| 18    | `rust-ine`   |               | Rust patch fading into clean plates: inner corner, notch NE   |
-| 19    | `rust-isw`   |               | Rust patch fading into clean plates: inner corner, notch SW   |
-| 20    | `rust-ise`   |               | Rust patch fading into clean plates: inner corner, notch SE   |
-| 21    | `wall-top`   | solid         | Top of a wall, seen from above                                |
-| 22    | `mwall`      | solid         | Concrete bunker wall with a hazard band                       |
-| 23    | `mwall-vent` | solid         | Bunker wall with an air vent                                  |
-| 24    | `mwall-pipe` | solid         | Bunker wall with a rusty pipe                                 |
-| 25    | `screen`     | solid, anim 4 | Wall screen scrolling data (tiles side by side)               |
-| 29    | `screen-2`   | solid, anim 4 | Wall screen with a signal graph                               |
-| 33    | `rack`       | solid, anim 4 | Server rack with blinking lights, tiles in any direction      |
-| 37    | `cable`      |               | Cables across the floor                                       |
-| 38    | `cable-v`    |               | Cables running north to south                                 |
-| 39    | `rubble`     | solid         | Pile of concrete and metal debris                             |
-| 40    | `rubble-2`   | solid         | Debris variant                                                |
-| 41    | `terminal`   | solid, anim 2 | Control console (tiles side by side)                          |
-| 43    | `pipe`       | solid         | Big floor pipe, tiles east to west                            |
-| 44    | `pipe-v`     | solid         | Big floor pipe, north to south                                |
-| 45    | `hazard`     |               | Hazard striped floor                                          |
-| 46    | `broken`     | solid, anim 2 | Smashed floor with sparking cables                            |
-| 48    | `door`       |               | Sliding blast door (tiles side by side, warps)                |
-| 49    | `vent`       |               | Floor vent                                                    |
-| 50    | `crate`      | solid         | Supply crate                                                  |
-| 51    | `drum`       | solid, anim 2 | Leaking chemical drum                                         |
-| 53    | `metal-3`    |               | Metal plates with an oil stain                                |
-| 54    | `locker`     | solid         | Bank of wall lockers                                          |
-| 55    | `light`      | anim 2        | Floor light panel                                             |
+| index | name               | flags         | description                                                   |
+| ----- | ------------------ | ------------- | ------------------------------------------------------------- |
+| 0     | `chest`            | solid         | Closed treasure chest (drawn over the ground)                 |
+| 1     | `chest-open`       | solid         | Opened treasure chest                                         |
+| 2     | `save`             | anim 4        | Save point: a pinned thread card hovering over a glowing ring |
+| 6     | `metal`            |               | Riveted metal floor plates                                    |
+| 7     | `metal-2`          |               | Metal floor grating                                           |
+| 8     | `rust`             |               | Rusty floor plates                                            |
+| 9     | `rust-n`           |               | Rust patch fading into clean plates: north border             |
+| 10    | `rust-s`           |               | Rust patch fading into clean plates: south border             |
+| 11    | `rust-w`           |               | Rust patch fading into clean plates: west border              |
+| 12    | `rust-e`           |               | Rust patch fading into clean plates: east border              |
+| 13    | `rust-nw`          |               | Rust patch fading into clean plates: outer corner NW          |
+| 14    | `rust-ne`          |               | Rust patch fading into clean plates: outer corner NE          |
+| 15    | `rust-sw`          |               | Rust patch fading into clean plates: outer corner SW          |
+| 16    | `rust-se`          |               | Rust patch fading into clean plates: outer corner SE          |
+| 17    | `rust-inw`         |               | Rust patch fading into clean plates: inner corner, notch NW   |
+| 18    | `rust-ine`         |               | Rust patch fading into clean plates: inner corner, notch NE   |
+| 19    | `rust-isw`         |               | Rust patch fading into clean plates: inner corner, notch SW   |
+| 20    | `rust-ise`         |               | Rust patch fading into clean plates: inner corner, notch SE   |
+| 21    | `wall-top`         | solid         | Top of a wall, seen from above                                |
+| 22    | `mwall`            | solid         | Concrete bunker wall with a hazard band                       |
+| 23    | `mwall-vent`       | solid         | Bunker wall with an air vent                                  |
+| 24    | `mwall-pipe`       | solid         | Bunker wall with a rusty pipe                                 |
+| 25    | `screen`           | solid, anim 4 | Wall screen scrolling data (tiles side by side)               |
+| 29    | `screen-2`         | solid, anim 4 | Wall screen with a signal graph                               |
+| 33    | `rack`             | solid, anim 4 | Server rack with blinking lights, tiles in any direction      |
+| 37    | `cable`            |               | Cables across the floor                                       |
+| 38    | `cable-v`          |               | Cables running north to south                                 |
+| 39    | `rubble`           | solid         | Pile of concrete and metal debris                             |
+| 40    | `rubble-2`         | solid         | Debris variant                                                |
+| 41    | `terminal`         | solid, anim 2 | Control console (tiles side by side)                          |
+| 43    | `pipe`             | solid         | Big floor pipe, tiles east to west                            |
+| 44    | `pipe-v`           | solid         | Big floor pipe, north to south                                |
+| 45    | `hazard`           |               | Hazard striped floor                                          |
+| 46    | `broken`           | solid, anim 2 | Smashed floor with sparking cables                            |
+| 48    | `door`             |               | Sliding blast door (tiles side by side, warps)                |
+| 49    | `vent`             |               | Floor vent                                                    |
+| 50    | `crate`            | solid         | Supply crate                                                  |
+| 51    | `drum`             | solid, anim 2 | Leaking chemical drum                                         |
+| 53    | `metal-3`          |               | Metal plates with an oil stain                                |
+| 54    | `locker`           | solid         | Bank of wall lockers                                          |
+| 55    | `light`            | anim 2        | Floor light panel                                             |
+| 57    | `rack-off`         | solid         | Server rack powered down, blank dark screens                  |
+| 58    | `rack-bot`         | solid, anim 4 | Server rack flooded by automated traffic, marching packets    |
+| 62    | `rack-archive`     | solid, anim 2 | Protected archive rack, locked panels with a slow pulse       |
+| 64    | `rack-human`       | solid, anim 6 | Server rack with a human signal, typing cursor                |
+| 70    | `screen-off`       | solid         | Dead wall monitor, blank dark screen                          |
+| 71    | `screen-bot`       | solid, anim 4 | Wall monitor flooded by automated traffic, scrolling packets  |
+| 75    | `screen-archive`   | solid, anim 2 | Wall monitor showing a protected archive lock, slow pulse     |
+| 77    | `screen-human`     | solid, anim 6 | Wall monitor with a human typing cursor                       |
+| 83    | `terminal-off`     | solid         | Control console powered down, dark screen                     |
+| 84    | `terminal-bot`     | solid, anim 4 | Control console flooded by automated traffic, scrolling rows  |
+| 88    | `terminal-archive` | solid, anim 2 | Control console guarding a protected archive, lock icon       |
+| 90    | `terminal-human`   | solid, anim 6 | Control console with a human typing cursor                    |
+| 96    | `light-off`        |               | Floor panel switched off                                      |
+| 97    | `light-bot`        | anim 4        | Floor panel streaming automated traffic                       |
+| 101   | `light-archive`    | anim 2        | Floor panel marking a protected archive                       |
+| 103   | `light-human`      | anim 6        | Floor panel showing a human typing cursor                     |
 
 ## cueva (53 tiles, 115 frames)
 

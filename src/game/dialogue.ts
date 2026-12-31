@@ -4,8 +4,15 @@ import { drawText, drawWindow, LINE_H, measureText, wrapText } from "../engine/g
 import { isHeld, wasPressed, wasRepeated } from "../engine/input";
 import type { Scene } from "../engine/scene";
 import { game } from "./game";
-import { normalizeExpression, parseSpeakerRef, type FaceExpression } from "./script-api";
+import { drawJastro, farewell, stageSpeaker, type StageActor } from "./dialogue-acting";
+import {
+  normalizeExpression,
+  parseSpeakerRef,
+  type FaceExpression,
+  type ScriptApi,
+} from "./script-api";
 import { drawFace } from "./sprites";
+import { drawThread } from "./thread-art";
 import { ListMenu } from "./ui";
 
 const BOX = { x: 4, y: 140, w: 248, h: 80 };
@@ -45,18 +52,8 @@ export function paginateLines(lines: string[], body: number): string[][] {
   return pages;
 }
 
-/** How cancel closes a choice: last option, ignored, or an explicit index. */
-export type DialogueCancel = "last" | "ignore" | number;
-
-type DialogueOptions = {
-  who: string | null;
-  text: string;
-  choices?: string[];
-  preselect?: number;
-  expression?: FaceExpression;
-  cancel?: DialogueCancel;
-  guard?: boolean;
-};
+type ChoiceOptions = Parameters<ScriptApi["choose"]>[0];
+type DialogueOptions = Omit<ChoiceOptions, "choices"> & { choices?: string[] };
 
 /** Typewriter dialogue box; with `choices` it resolves with the chosen index. */
 class DialogueScene implements Scene {
@@ -68,19 +65,23 @@ class DialogueScene implements Scene {
   private blink = 0;
   private guard = 0;
   private name: string;
-  private face: string | null;
-  private expression: FaceExpression;
+  readonly face: string | null;
+  readonly expression: FaceExpression;
   private color: string;
   private textX: number;
-  private cancel: DialogueCancel | "auto";
+  private cancel: NonNullable<ChoiceOptions["cancel"]> | "auto";
   private guardChoice: boolean | undefined;
+  private readonly thread: ChoiceOptions["threadRoute"];
 
   constructor(o: DialogueOptions) {
+    this.thread = o.threadRoute;
     const ref = parseSpeakerRef(o.who);
     const sp = ref.id ? speaker(ref.id) : null;
     this.name = sp?.name ?? "";
     this.face = sp?.face ?? null;
     this.expression = normalizeExpression(o.expression ?? ref.expression);
+    if (this.expression === "neutral" && farewell(game.state, this.face))
+      this.expression = "alegria";
     this.color = sp?.color ?? "#ffffff";
     this.textX = BOX.x + (this.face ? 44 : 10);
     this.cancel = o.cancel ?? "auto";
@@ -215,6 +216,7 @@ class DialogueScene implements Scene {
   }
 
   draw(ctx: CanvasRenderingContext2D): void {
+    if (this.thread) drawThread(ctx, this.thread, 46, 88);
     drawWindow(ctx, BOX);
     if (this.face)
       drawFace(ctx, {
@@ -224,6 +226,7 @@ class DialogueScene implements Scene {
         color: this.color,
         expression: this.expression,
       });
+    if (this.face === "npc-jastro") drawJastro(ctx, this.expression, BOX.x + 8, BOX.y + 24);
     let y = BOX.y + 6;
     if (this.name) {
       drawText(ctx, this.name, { x: this.textX, y, color: "#f8c060" });
@@ -259,6 +262,11 @@ class DialogueScene implements Scene {
   }
 }
 
+export function dialoguePose<T extends StageActor>(actors: T[]) {
+  const top = game.stack.top;
+  return top instanceof DialogueScene ? stageSpeaker(actors, game.state, top) : null;
+}
+
 export async function say(
   who: string | null,
   text: string,
@@ -268,15 +276,7 @@ export async function say(
   await game.stack.run(new DialogueScene(expression === undefined ? o : { ...o, expression }));
 }
 
-export async function choose(o: {
-  who: string | null;
-  text: string;
-  choices: string[];
-  preselect?: number;
-  expression?: FaceExpression;
-  cancel?: DialogueCancel;
-  guard?: boolean;
-}): Promise<number> {
+export async function choose(o: ChoiceOptions): Promise<number> {
   const r = await game.stack.run(new DialogueScene(o));
   return typeof r === "number" ? r : 0;
 }

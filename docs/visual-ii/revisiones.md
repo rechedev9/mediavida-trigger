@@ -6,15 +6,25 @@
 
 - **V55 · #158 — DeepSeek / Astra · PASS tras corrección.** Los reflejos se limitan al agua. Once pruebas verifican los límites del puesto, la protección de los NPC y el movimiento de cada región en ambas rutas.
 
-- **V56 · #159 — Astra / DeepSeek · PASS.** Papeletas y salida visibles en gris. La chimenea queda fija con movimiento reducido; persiste la animación previa de otros tiles.
+- **V56 · #159 — Astra / DeepSeek · PASS.** Papeletas y salida visibles en gris. Tras corregir también el movimiento residual de V53, el decorado de la LAN y la Mansión en reducido conserva todos sus píxeles entre 1 y 1,45 s. En modo normal coincide con el control.
 
 - **V57 · #160 — Astra / DeepSeek · PASS.** Siete estados, cuatro rutas y cinco siluetas de terminal. El jefe oculta parcialmente la terminal norte de columna 14, como en la base. El repetidor de entrada muestra su estado. Las 13 pruebas de la sala y sus variantes pasaron.
+
+- **V58 · #161 — DeepSeek / Astra · PASS tras corrección.** [Canales de datos](v58.md). F2 verificado en Chrome: el tablero reducido conserva la intención y los peligros sin cambios de píxeles entre las dos capturas.
 
 - **V59 · #162 — Astra / DeepSeek · PASS.** Cinco motivos en el CRT y el suelo para las cuatro rutas y el legado. La flecha se detiene con movimiento reducido. El hexágono del suelo es transitable, aunque puede parecer un panel sólido.
 
 - **V60 · #163 — Astra / DeepSeek · PASS tras corrección.** Cinco poses nuevas por compañero, con cansancio por debajo de un cuarto de PV. Los siete juegos de recursos coinciden con la exportación. La prueba V19 comprueba 489 cuadros y conserva las exigencias de los NPC.
 
+- **V61 · #164 — DeepSeek / Astra · PASS.** Las parejas de la LAN y la Plaza interrumpen sus gestos al hablar y retoman la fase vigente al cerrar el diálogo. Ciclos de 5,4 y 6,4 segundos, estáticos con movimiento reducido.
+
+- **V62 · #165 — Astra / DeepSeek · PASS.** Se revisaron las tres actuaciones con sus ramas, paginación, cancelación y lectura F2. La exportación de los retratos de Tute y Mystee coincide con los recursos del juego.
+
+- **V63 · #166 — Astra / DeepSeek · PASS.** Por debajo de la mitad de PV los cuatro jefes cambian de pose o aspecto. El revisor comprobó 48 casos, el reinicio, los tiempos de ataque y la exportación de las cinco hojas.
+
 - **V64 · #167 — Astra / DeepSeek · PASS tras corrección.** Cámara y control coinciden en ida, vuelta y omisión. El corte reducido y la omisión se comprobaron por prueba automática. Las simulaciones de retorno ahora avanzan el reloj de la transición y lo restauran al terminar.
+
+- **V65 · #168 — Astra / DeepSeek · PASS tras corrección.** Los cuatro símbolos se seleccionan por identificador de ruta. El aliado requiere una bandera de acuerdo activa. Se verificaron los ocho epílogos, los saltos y la vuelta sin decidir.
 
 ## Referencia de la LAN
 

@@ -327,8 +327,9 @@ export function drawTimeline(
     const columns = num(data.columns, 16);
     const linked = s.flags.repaired && (route === "trace" || route === "copy");
     const monitor = linked ? "desk-pc-linked" : route ? MONITORS[route] : "desk-pc";
-    const pc = lanFrame(data.tiles[monitor] ?? data.tiles["desk-pc"], t);
-    const chair = lanFrame((route && data.tiles["chair-last"]) ?? data.tiles.chair, t);
+    const lanTime = s.settings.reducedMotion ? 0 : t;
+    const pc = lanFrame(data.tiles[monitor] ?? data.tiles["desk-pc"], lanTime);
+    const chair = lanFrame((route && data.tiles["chair-last"]) ?? data.tiles.chair, lanTime);
     for (let y = Math.floor(cy / TILE); y * TILE < cy + SCREEN_H; y++) {
       const row = map.ground[y] ?? "";
       for (let x = Math.floor(cx / TILE); x * TILE < cx + SCREEN_W; x++) {

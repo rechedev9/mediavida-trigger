@@ -3,7 +3,9 @@ import { enemyDef } from "../src/data/enemies";
 import { mapDef } from "../src/data/maps";
 import { epilogue, timeline } from "../src/data/timeline";
 import * as tiles from "../src/engine/tilemap";
+import { Timers } from "../src/engine/tween";
 import { FieldScene } from "../src/game/field";
+import { game as engine } from "../src/game/game";
 import { joinParty, newGame, parseSave, serialize, type GameState } from "../src/game/state";
 import { addItem } from "../src/game/inventory";
 
@@ -106,6 +108,13 @@ for (const [route, label, peace, fight] of [
       columns: 16,
       tiles: new Map(),
     });
+    // Sin bucle de juego, avanzar cada mitad del CRT en un reloj aislado.
+    const clock = new Timers();
+    const tween = spyOn(engine.timers, "tween").mockImplementation((seconds, step, ease) => {
+      const done = clock.tween(seconds, step, ease);
+      clock.update(seconds);
+      return done;
+    });
     try {
       const state = newGame();
       const game = play(state);
@@ -171,6 +180,7 @@ for (const [route, label, peace, fight] of [
         }
       }
     } finally {
+      tween.mockRestore();
       load.mockRestore();
     }
   });

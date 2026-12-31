@@ -36,6 +36,8 @@ const paths = [
   },
 ] as const;
 
+export type ThreadRoute = (typeof paths)[number]["id"];
+
 export function timeline(s: GameState) {
   return paths.find((path) => path.saveId === s.flags.timeline)?.id;
 }
@@ -74,6 +76,7 @@ export async function decide(
       (await api.choose({
         who: null,
         text: `¡Atención! ${path.warning} Esta decisión es permanente e irreversible.`,
+        threadRoute: path.id,
         choices: ["Confirmar", "Volver"],
         preselect: 1,
       })) !== 0
@@ -384,11 +387,14 @@ function active(value: number | undefined): boolean {
   return typeof value === "number" && Number.isFinite(value) && value > 0;
 }
 
+export function activeAgreements(s: GameState) {
+  return AGREEMENT_ECHOES.filter(({ flag }) => active(s.flags[flag]));
+}
+
 /** Líneas breves de los acuerdos y decisiones que solo existen en la campaña táctica. */
 export function endingReactions(s: GameState): string[] {
-  const lines: string[] = [];
+  const lines: string[] = activeAgreements(s).map((echo) => echo.text);
   const flags = s.flags;
-  for (const echo of AGREEMENT_ECHOES) if (active(flags[echo.flag])) lines.push(echo.text);
   const lie = flags[LIE_FLAG];
   if (lie === LIE_ADMITTED || lie === LIE_DENIED) lines.push(LIE_ECHOES[lie]);
   if (active(flags[OFFER_REFUSED_FLAG]) && timeline(s) === "open" && !active(flags.eternal))
