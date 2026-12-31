@@ -229,18 +229,30 @@ export class NamingScene implements Scene {
       const y = GRID.y + 7 + r * LINE_H;
       chars.forEach((c, i) => {
         const cx = GRID_X + i * CELL_W + CELL_W / 2;
-        if (r === this.row && i === this.col) {
+        const selected = r === this.row && i === this.col;
+        if (selected) {
           ctx.fillStyle = "#f88820";
           ctx.fillRect(cx - 7, y - 1, 14, LINE_H);
         }
-        drawText(ctx, c, { x: cx, y, align: "center" });
+        drawText(ctx, c, {
+          x: cx,
+          y,
+          align: "center",
+          spoken: selected ? `Selección: ${c === " " ? "espacio" : c}` : "",
+        });
       });
     });
     const y = GRID.y + 11 + ROWS.length * LINE_H;
     ACTIONS.forEach((label, i) => {
       const x = ACTION_X[i] ?? 0;
-      drawText(ctx, label, { x, y, color: label === "Jugar" ? "#f8c060" : "#f8f8f8" });
-      if (this.row === ACTION_ROW && this.col === i) drawCursor(ctx, { x, y, t: this.t });
+      const selected = this.row === ACTION_ROW && this.col === i;
+      drawText(ctx, label, {
+        x,
+        y,
+        color: label === "Jugar" ? "#f8c060" : "#f8f8f8",
+        spoken: selected ? `Selección: ${label}` : label,
+      });
+      if (selected) drawCursor(ctx, { x, y, t: this.t });
     });
   }
 }

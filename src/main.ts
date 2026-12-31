@@ -100,7 +100,10 @@ function startGame(o: { load: boolean }): void {
   );
 }
 
+// Una elección explícita en F2 prevalece durante esta sesión, incluso al cargar.
+let motionChosenInReader = false;
 async function enterGame(state: GameState): Promise<void> {
+  if (motionChosenInReader) state.settings.reducedMotion = game.state.settings.reducedMotion;
   setState(state);
   applySettings(state);
   game.timers.clear();
@@ -150,6 +153,7 @@ async function boot(): Promise<void> {
   const reading = installReading(ctx.canvas, {
     get: () => game.state.settings.reducedMotion,
     set: (value) => {
+      motionChosenInReader = true;
       game.state.settings.reducedMotion = value;
     },
   });
