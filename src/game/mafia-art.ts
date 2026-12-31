@@ -1,6 +1,7 @@
 import type { MapDef } from "../data/map-types";
 import { SCREEN_H, SCREEN_W } from "../engine/screen";
 import { TILE } from "../engine/tilemap";
+import { ballots, mansion } from "./mafia-hall";
 import { flag, type GameState } from "./state";
 
 // Motivos pixelados de la Mansión de Mafia. Se dibujan sobre las mesas y las velas
@@ -299,8 +300,13 @@ export function drawMafia(
   t: number,
 ) {
   if (map.id !== "mafia") return;
+  if (!onScreen(0, 0, 320, 256, cx, cy)) return;
   const cleared = flag(s, "oro-boss") > 0;
   const still = s.settings.reducedMotion;
+  const paint = (color: string, x: number, y: number, w: number, h: number) => {
+    if (onScreen(x, y, w, h, cx, cy)) rect(ctx, color, x - cx, y - cy, w, h);
+  };
+  mansion(paint, cleared, still ? 0 : Math.floor(t * 5) % 3);
   const list = tables(map);
   const showcase = cleared ? displayTable(map, list) : null;
   list.forEach((table, i) => {
@@ -314,6 +320,8 @@ export function drawMafia(
       vitrine(ctx, ox, oy, t, still);
     } else coveredTable(ctx, ox, oy);
   });
+  const proof = map.npcs.find((n) => n.id === "papeletas-125");
+  if (!cleared && proof) ballots(paint, proof.x * TILE, proof.y * TILE);
   candles(map).forEach((candle, i) => {
     const wx = candle.x * TILE;
     const wy = candle.y * TILE;
