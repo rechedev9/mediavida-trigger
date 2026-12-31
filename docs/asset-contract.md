@@ -36,6 +36,7 @@ The engine (`src/`) reads only what this file lists. The art pipeline (`art/`, `
 - Tags (Aseprite frame tags, exact names):
   - `idle-down`, `walk-down`, `idle-up`, `walk-up`, `idle-side`, `walk-side` (side faces LEFT; the engine flips it for right). Walk tags have 4 frames, idle tags 1 or 2.
   - `attack` (3 frames, side view facing left), `hurt` (1), `cast` (2), `ko` (1, lying down, may use the bottom 16 rows only), `victory` (2).
+  - Only the seven playable characters append `weary`, `recover`, `weary-down`, `hurt-down`, `recover-down` (1 frame each, 32 frames total per sheet). ATB uses the side poses, including the existing `hurt`; tactical combat uses the front-facing `-down` poses. Keep the feet aligned with the corresponding idle frame.
 - Ids: `novato` (the silent hero), the party members listed in `src/data/party.ts`, and NPCs `npc-<name>`.
 
 ## Faces: `public/assets/faces/<id>.png`
@@ -47,6 +48,8 @@ The engine (`src/`) reads only what this file lists. The art pipeline (`art/`, `
 - Frame size free per enemy (16x16 up to 64x64; bosses up to 96x96), origin bottom center.
 - Tags: `idle` (2 frames), `attack` (2), `hurt` (1).
 - `bun scripts/build-art.ts enemies` exports both Gran Troll sheets. Map and ATB use `gran-troll` (64x64). The tactical board loads `gran-troll-tactical` (32x32, source `art/src/enemies/gran-troll-pose.ts`) and falls back to the original sheet if unavailable. Both use the same tags and bottom-center origin. Only `gran-troll` is an encounter ID.
+- The same command exports `<id>-damaged` for `gran-troll`, `gran-troll-tactical`, `banhammer`, `ia-suprema` and `lagvos` from `art/src/enemies/boss-damage.ts`. Each variant keeps its original sheet's dimensions, origin, palette, tags and frame durations, including the tactical Troll's 180/300 ms attack and the four ATB bosses' 120/360 ms attacks.
+- ATB and tactical combat select the damaged sheet while the boss is alive and below half HP, falling back to the original if unavailable. Reduced motion holds the first idle frame. These variants are visual only and have no encounter IDs.
 
 ## Tilesets: `public/assets/tiles/<set>.png|json`
 

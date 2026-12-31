@@ -1,4 +1,5 @@
 import { ENEMIES } from "../../art/src/enemies/index";
+import { DAMAGED_BOSSES } from "../../art/src/enemies/boss-damage";
 import { TACTICAL_TROLL } from "../../art/src/enemies/gran-troll-pose";
 import { HEX_KEY } from "../../art/src/hex-key";
 import type { EnemyDef, Grid } from "../../art/src/types";
@@ -29,7 +30,7 @@ function sprite(def: EnemyDef): SpriteSpec {
   const cels = grids.map((g) => parseGrid(g, HEX_KEY));
   const first = cels[0];
   if (first === undefined) throw new Error(`enemies/${def.id}: no frames`);
-  const size = def === TACTICAL_TROLL ? [32, 32] : ENEMY_DATA[def.id]?.size;
+  const size = def.id === TACTICAL_TROLL.id ? [32, 32] : ENEMY_DATA[def.id]?.size;
   if (size === undefined) throw new Error(`enemies/${def.id}: not in src/data/enemies.ts`);
   if (first.width !== size[0] || first.height !== size[1]) {
     throw new Error(
@@ -56,5 +57,6 @@ function sprite(def: EnemyDef): SpriteSpec {
 export function buildEnemies(): GroupOutput {
   const missing = Object.keys(ENEMY_DATA).filter((id) => !ENEMIES.some((e) => e.id === id));
   if (missing.length > 0) throw new Error(`enemies without art: ${missing.join(", ")}`);
-  return { sprites: [...ENEMIES, TACTICAL_TROLL].map(sprite), files: {} };
+  const damaged = DAMAGED_BOSSES.map((def) => ({ ...sprite(def), id: `${def.id}-damaged` }));
+  return { sprites: [...[...ENEMIES, TACTICAL_TROLL].map(sprite), ...damaged], files: {} };
 }

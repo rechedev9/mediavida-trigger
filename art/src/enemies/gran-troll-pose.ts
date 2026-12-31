@@ -57,7 +57,7 @@ const keyboard = [
   "..1a1..",
 ];
 
-function guard(pose: "idle" | "breathe" | "raise" | "strike" | "hurt"): Grid {
+function guard(pose: "idle" | "breathe" | "raise" | "strike" | "hurt", hunched = false): Grid {
   const breath = pose === "breathe" || pose === "hurt" ? 1 : 0;
   const rows = Array.from({ length: 32 }, () => Array<string>(32).fill("."));
   function place(grid: Grid, x: number, y: number) {
@@ -68,10 +68,13 @@ function guard(pose: "idle" | "breathe" | "raise" | "strike" | "hurt"): Grid {
       }
     });
   }
-  if (pose !== "strike") place(keyboard, 24, pose === "raise" ? 0 : 1 + breath);
+  if (pose !== "strike") place(keyboard, 24, pose === "raise" ? 0 : (hunched ? 5 : 1) + breath);
   place(body, 2, 13);
   place([".11", "1ed", "1cc", ".11", "154", "143", "133", ".12", "..1"], 0, 20);
-  place(head, pose === "raise" ? 1 : 3, pose === "strike" ? 4 : 1 + breath);
+  if (hunched) {
+    place(head, 0, 5 + breath);
+    place(["111.....111", "4411...1144", "1ff11111ff1"], 6, 9 + breath);
+  } else place(head, pose === "raise" ? 1 : 3, pose === "strike" ? 4 : 1 + breath);
   if (pose === "strike") {
     place([".1a1", ".1b1", ".1a1"], 25, 16);
     place(keyboard.slice(0, 12).toReversed(), 25, 19);
@@ -87,3 +90,5 @@ export const TACTICAL_TROLL: EnemyDef = {
   attack: [guard("raise"), guard("strike")],
   hurt: guard("hurt"),
 };
+
+export const HUNCHED_IDLE = [guard("idle", true), guard("breathe", true)] as const;

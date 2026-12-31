@@ -32,9 +32,25 @@ const FALLBACK_TAG: Record<string, string> = {
   attack: "idle-side",
   cast: "idle-side",
   hurt: "idle-side",
+  weary: "idle-side",
+  recover: "idle-side",
   victory: "idle-down",
   ko: "idle-down",
 };
+
+/** Match the ATB warning colour. Tactical impacts report damage as positive. */
+export function partyPose(
+  unit: { hp: number; maxHp: number },
+  view: "side" | "down",
+  damage = 0,
+): string {
+  if (unit.hp <= 0) return "ko";
+  const suffix = view === "down" ? "-down" : "";
+  if (damage > 0) return `hurt${suffix}`;
+  if (damage < 0) return `recover${suffix}`;
+  if (unit.hp < unit.maxHp / 4) return `weary${suffix}`;
+  return `idle-${view}`;
+}
 
 /** Pixels covered by one full walk cycle (2.5 tiles): 72 px/s keeps the original 560 ms cadence. */
 export const WALK_CYCLE_DISTANCE = 40;

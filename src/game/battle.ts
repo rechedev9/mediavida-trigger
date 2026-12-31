@@ -23,9 +23,10 @@ import {
 import { say } from "./dialogue";
 import { game, reducedMotion } from "./game";
 import { drawBossIntro } from "./boss-intro";
+import { bossSheet } from "./boss-damage";
 import { drawBanhammerBackdrop } from "./mafia-art";
 import type { Encounter } from "./script-api";
-import { drawActor, drawFx } from "./sprites";
+import { drawActor, drawFx, partyPose } from "./sprites";
 import { addItem } from "./inventory";
 import { activeIds, type MemberState } from "./state";
 import { drawCursor, ListMenu } from "./ui";
@@ -546,6 +547,8 @@ export class BattleScene implements Scene {
     this.t += dt;
     for (const f of this.fighters) {
       f.animT += dt;
+      // The healing effect lasts 460 ms; hold the pose briefly after it clears.
+      if (f.anim === "recover" && f.animT >= 0.65) this.setAnim(f, this.restAnim(f));
       f.hurtT = Math.max(0, f.hurtT - dt);
     }
     for (const p of this.popups) p.t += dt;
@@ -841,7 +844,8 @@ export class BattleScene implements Scene {
     for (const f of [a.actor, ...(a.kind === "tech" ? a.partners : [])]) {
       f.atb = 0;
       f.acting = false;
-      if (this.alive(f) || f.side === "party") this.setAnim(f, this.restAnim(f));
+      if (f.anim !== "recover" && (this.alive(f) || f.side === "party"))
+        this.setAnim(f, this.restAnim(f));
     }
   }
 
@@ -934,7 +938,7 @@ export class BattleScene implements Scene {
         );
       } else if (t.kind === "revive") {
         target.hp = Math.max(1, Math.round(target.maxHp * t.power));
-        this.setAnim(target, "idle-side");
+        this.setAnim(target, "recover", false);
         this.pop({ target, text: String(target.hp), color: "#80f090" });
       } else {
         target.guard = Math.min(0.6, Math.max(target.guard, t.power));
@@ -1053,7 +1057,7 @@ export class BattleScene implements Scene {
     }
     if (item.kind === "revive" && !this.alive(target)) {
       target.hp = Math.max(1, Math.round(target.maxHp * item.amount));
-      this.setAnim(target, "idle-side");
+      this.setAnim(target, "recover", false);
       this.pop({ target, text: String(target.hp), color: "#80f090" });
       playSfx("heal");
     }
@@ -1167,6 +1171,7 @@ export class BattleScene implements Scene {
   private heal(t: Fighter, amount: number, prefix = ""): void {
     const before = t.hp;
     t.hp = Math.min(t.maxHp, t.hp + amount);
+    if (t.side === "party" && t.hp > before) this.setAnim(t, "recover", false);
     this.pop({ target: t, text: `${prefix}${t.hp - before}`, color: "#80f090" });
     playSfx("heal");
   }
@@ -1387,10 +1392,11 @@ export class BattleScene implements Scene {
       ctx.fill();
       ctx.globalAlpha = 1;
       const blink = !reducedMotion() && f.hurtT > 0 && Math.floor(f.hurtT * 20) % 2 === 0;
+      const boss = f.side === "enemy" && this.encounter.boss;
       drawActor(ctx, {
-        sheet: f.sheet,
-        tag: f.anim,
-        t: f.animT,
+        sheet: boss ? bossSheet(f.sheet, f) : f.sheet,
+        tag: f.side === "party" && f.anim === "idle-side" ? partyPose(f, "side") : f.anim,
+        t: boss && f.anim === "idle" && reducedMotion() ? 0 : f.animT,
         x: f.x,
         y: f.y,
         alpha: blink ? 0.4 : f.alpha,

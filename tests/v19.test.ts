@@ -44,6 +44,7 @@ const TAG_NAMES = [
   "ko",
   "victory",
 ] as const;
+const PARTY_EXTRA_TAGS = ["weary", "recover", "weary-down", "hurt-down", "recover-down"] as const;
 
 const sprites = buildChars().sprites;
 
@@ -229,7 +230,12 @@ function diffPixels(a: Uint8Array, b: Uint8Array): number {
 test("V19: los siete gestos caben en dos cuadros por idle sin romper tags ni peso", () => {
   for (const s of sprites) {
     expect(() => validateSprite(s)).not.toThrow();
-    expect(s.tags.map((t) => t.name)).toEqual([...TAG_NAMES]);
+    const extra = PARTY_IDS.some((id) => id === s.id) ? PARTY_EXTRA_TAGS : [];
+    expect(s.tags.map((t) => t.name)).toEqual([...TAG_NAMES, ...extra]);
+    for (const tag of extra) {
+      const range = tagRange(s.id, tag);
+      expect(range.to - range.from + 1).toBe(1);
+    }
     for (const view of IDLE_VIEWS) {
       const range = tagRange(s.id, `idle-${view}`);
       const count = range.to - range.from + 1;
@@ -253,11 +259,11 @@ test("V19: los siete gestos caben en dos cuadros por idle sin romper tags ni pes
 
   let totalFrames = 0;
   for (const s of sprites) totalFrames += s.frames.length;
-  // 21 cuadros nuevos (7 personajes x 3 vistas): 433 -> 454 en todo el grupo chars.
-  expect(totalFrames).toBe(454);
+  // 433 originales + 21 gestos de V19 + 35 poses de V60 (5 por compañero).
+  expect(totalFrames).toBe(489);
   for (const id of PARTY_IDS) {
     const s = sprite(id);
-    expect(s.frames).toHaveLength(27);
+    expect(s.frames).toHaveLength(32);
     for (const view of IDLE_VIEWS) {
       const range = tagRange(id, `idle-${view}`);
       expect(range.to - range.from + 1).toBe(2);

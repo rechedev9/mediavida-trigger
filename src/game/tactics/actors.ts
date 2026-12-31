@@ -3,6 +3,8 @@ import { PARTY } from "../../data/party";
 import { getSheet, loadSheet, type Sheet } from "../../engine/assets";
 import { drawBar, drawText, LINE_H, measureText, tagFrame } from "../../engine/gfx";
 import { SCREEN_H, SCREEN_W } from "../../engine/screen";
+import { bossSheet } from "../boss-damage";
+import { partyPose } from "../sprites";
 import type { Cell, Match, Unit } from "./types";
 
 /** Tablero táctico: 16x9 casillas de 16 px con origen en (0, 32). */
@@ -48,6 +50,7 @@ const PARTY_FALLBACK: Readonly<Record<string, readonly string[]>> = {
   attack: ["idle-side", "idle-down"],
   cast: ["idle-side", "idle-down"],
   hurt: ["idle-side", "idle-down"],
+  "hurt-down": ["hurt", "idle-down"],
   ko: ["idle-down"],
   victory: ["idle-down"],
 };
@@ -195,14 +198,13 @@ function drawUnit(
   const troll = u.id === "gran-troll";
   const wanted =
     (troll && impact && impact.amount > 0 && !still ? "hurt" : entry.movingAnim) ??
-    (u.hp <= 0 ? (u.side === "party" ? "ko" : "hurt") : u.side === "party" ? "idle-down" : "idle");
+    (u.side === "party" ? partyPose(u, "down", impact?.amount) : u.hp <= 0 ? "hurt" : "idle");
   const sheetId = `${u.side === "party" ? "chars" : "enemies"}/${u.id}`;
   const tactical = troll ? getSheet(TROLL_SHEET) : null;
   // Sin JSON, el cargador entrega la tira completa como un único fotograma.
-  const sheet =
-    tactical?.w === 32 && tactical.h === 32 && tactical.tags.has("idle")
-      ? tactical
-      : getSheet(sheetId);
+  const base =
+    tactical?.w === 32 && tactical.h === 32 && tactical.tags.has("idle") ? TROLL_SHEET : sheetId;
+  const sheet = getSheet(u.side === "enemy" ? bossSheet(base, u) : base);
   const blink = !still && impact !== undefined && Math.floor(time * 20) % 2 === 0;
   const alpha = blink ? (troll ? 0.8 : 0.45) : u.hp <= 0 ? 0.55 : 1;
   let dw = 12;

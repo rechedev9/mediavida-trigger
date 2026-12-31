@@ -1,4 +1,5 @@
 import { CHARACTERS } from "../../art/src/chars/index";
+import { conditionArt, conditionBody, STANCES } from "../../art/src/chars/condition";
 import { CHAR_KEY } from "../../art/src/chars/key";
 import {
   BODIES,
@@ -25,7 +26,7 @@ type GestureSpec = {
   readonly head?: Partial<Record<IdleView, string>>;
   readonly art: Readonly<Record<IdleView, readonly GesturePart[]>>;
 };
-type CharFrame = PoseFrame & { readonly gesture?: readonly GesturePart[] };
+type CharFrame = PoseFrame & { readonly gesture?: readonly GesturePart[]; readonly torso?: Grid };
 
 // Brief rest gestures for the seven playable characters, one per member.
 // The idle tag keeps its two frames: frame 0 is the neutral pose and frame 1
@@ -271,7 +272,7 @@ function composeFrame(def: CharDef, pose: CharFrame): FrameSpec {
   const shrink = def.shrink ?? 0;
   const head: Point = [pose.headAt?.[0] ?? 0, 2 + pose.dy + shrink + (pose.headAt?.[1] ?? 0)];
   const bodyAt: Point = [0, pose.dy + shrink];
-  const bodyGrid = BODIES[pose.body];
+  const bodyGrid = pose.torso ?? BODIES[pose.body];
   const headGrid = HEADS[pose.head];
   if (bodyGrid === undefined) throw new Error(`template body ${pose.body} missing`);
   if (headGrid === undefined) throw new Error(`template head ${pose.head} missing`);
@@ -321,7 +322,30 @@ function gestureFrame(def: CharDef, tag: string, base: PoseFrame): CharFrame | u
 function charSprite(def: CharDef): SpriteSpec {
   const frames: FrameSpec[] = [];
   const tags: TagSpec[] = [];
-  for (const [name, list] of POSES) {
+  const posesByTag = new Map<string, readonly CharFrame[]>(POSES);
+  const stance = STANCES[def.id];
+  if (stance) {
+    for (const view of ["side", "down"] as const) {
+      const base = BODIES[`${view}-idle`];
+      if (!base) throw new Error(`Missing resting body: ${view}`);
+      for (const state of ["weary", "hurt", "recover"] as const) {
+        const tag = view === "side" ? state : `${state}-down`;
+        posesByTag.set(tag, [
+          {
+            view,
+            body: `${view}-idle`,
+            dy: 0,
+            ms: 300,
+            torso: conditionBody(base, view, stance[state]),
+            head: state === "recover" ? view : `${view}-closed`,
+            headAt: [0, state === "weary" ? 4 : state === "hurt" ? 1 : -1],
+            gesture: conditionArt(stance, state, def.shrink ?? 0),
+          },
+        ]);
+      }
+    }
+  }
+  for (const [name, list] of posesByTag) {
     let poses: readonly CharFrame[] =
       name === "idle-down" && def.idle === "wave" ? WAVE_IDLE : list;
     const base = poses[0];

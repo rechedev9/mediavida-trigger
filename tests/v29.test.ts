@@ -14,6 +14,7 @@ function attackFrames(id: string) {
   const tag = s.tags.find((t) => t.name === "attack");
   if (!tag) throw new Error(`${id}: falta el tag attack`);
   return {
+    durations: s.frames.slice(tag.from, tag.to + 1).map((frame) => frame.ms),
     windUp: s.frames[tag.from]?.ms,
     strike: s.frames[tag.to]?.ms,
     total: s.frames.reduce((sum, f) => sum + f.ms, 0),
@@ -32,9 +33,18 @@ test("los cuatro jefes golpean a 120 ms y conservan los 480 ms del ataque", () =
   }
 });
 
+test("cada variante dañada conserva todos los tiempos de ataque de su hoja original", () => {
+  const damaged = enemies.filter((s) => s.id.endsWith("-damaged"));
+  const expected = [...BOSSES, "gran-troll-tactical"].map((id) => `${id}-damaged`);
+  expect(damaged.map((s) => s.id).toSorted()).toEqual(expected.toSorted());
+  for (const { id } of damaged) {
+    expect(attackFrames(id)).toEqual(attackFrames(id.slice(0, -"-damaged".length)));
+  }
+});
+
 test("el resto de enemigos mantiene la anticipación de 180 ms y el mismo total", () => {
   for (const s of enemies) {
-    if (BOSSES.includes(s.id)) continue;
+    if (BOSSES.includes(s.id.replace(/-damaged$/, ""))) continue;
     const attack = attackFrames(s.id);
     expect(attack.windUp).toBe(180);
     expect(attack.strike).toBe(300);
