@@ -1,10 +1,13 @@
 import { expect, test } from "bun:test";
+import type { Sheet } from "../src/engine/assets";
 import { lan } from "../src/data/maps/lan";
 import {
   contactShadowRects,
+  drawActorRim,
   drawLanContactShadow,
   footContact,
   lanActorLight,
+  lanReflectionCacheInfo,
   rimPixels,
 } from "../src/game/lan-reflection";
 import { newGame } from "../src/game/state";
@@ -111,6 +114,251 @@ function isContext(value: object): value is CanvasRenderingContext2D {
 function isImage(value: object): value is HTMLImageElement {
   return "width" in value && "height" in value;
 }
+
+function isSheet(value: object): value is Sheet {
+  return "image" in value && "frames" in value && "tags" in value && "durations" in value;
+}
+
+function makeMockSheet(mask: ArrayLike<number>, w: number, h: number): Sheet {
+  const rawImage: object = { width: w, height: h };
+  if (!isImage(rawImage)) throw new Error("imagen de prueba inválida");
+  const raw: object = {
+    image: rawImage,
+    frames: [{ x: 0, y: 0, w, h }],
+    durations: [0.1],
+    tags: new Map(),
+    w,
+    h,
+  };
+  if (!isSheet(raw)) throw new Error("hoja de prueba inválida");
+  return raw;
+}
+
+function withMockDocument(mask: ArrayLike<number>): () => void {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "document");
+  const canvas = {
+    width: 0,
+    height: 0,
+    getContext() {
+      return {
+        imageSmoothingEnabled: true,
+        drawImage() {},
+        getImageData(_x: number, _y: number, w: number, h: number) {
+          const data = new Uint8ClampedArray(w * h * 4);
+          for (let i = 0; i < w * h; i++) data[i * 4 + 3] = mask[i] ? 255 : 0;
+          return { data };
+        },
+      };
+    },
+  };
+  Object.defineProperty(globalThis, "document", {
+    configurable: true,
+    writable: true,
+    value: { createElement: () => canvas },
+  });
+  return () => {
+    if (original) Object.defineProperty(globalThis, "document", original);
+    else Reflect.deleteProperty(globalThis, "document");
+  };
+}
+
+type Fill = { x: number; y: number; w: number; h: number; color: string; alpha: number };
+
+function recordingContext(): { ctx: CanvasRenderingContext2D; fills: Fill[] } {
+  const fills: Fill[] = [];
+  let path: { x: number; y: number; w: number; h: number }[] = [];
+  let fillStyle: string = "#000000";
+  let globalAlpha = 0.8;
+  const raw: object = {
+    get fillStyle() {
+      return fillStyle;
+    },
+    set fillStyle(value: string) {
+      fillStyle = value;
+    },
+    get globalAlpha() {
+      return globalAlpha;
+    },
+    set globalAlpha(value: number) {
+      globalAlpha = value;
+    },
+    beginPath() {
+      path = [];
+    },
+    rect(x: number, y: number, w: number, h: number) {
+      path.push({ x, y, w, h });
+    },
+    fill() {
+      for (const r of path) fills.push({ ...r, color: fillStyle, alpha: globalAlpha });
+    },
+    fillRect(x: number, y: number, w: number, h: number) {
+      fills.push({ x, y, w, h, color: fillStyle, alpha: globalAlpha });
+    },
+    fillText() {},
+    drawImage() {},
+  };
+  if (!isContext(raw)) throw new Error("contexto de prueba inválido");
+  return { ctx: raw, fills };
+}
+
+const RIM_TEST_ROWS = ["..####..", ".######.", "########", "########", "########", ".##..##."];
+const RIM_TEST_MASK = new Uint8Array(RIM_TEST_ROWS.join("").length);
+for (let y = 0; y < RIM_TEST_ROWS.length; y++) {
+  for (let x = 0; x < 8; x++) {
+    if (RIM_TEST_ROWS[y]?.[x] === "#") RIM_TEST_MASK[y * 8 + x] = 1;
+  }
+}
+
+test("V46: la caché de bordes es finita por dirección y conserva cada píxel", () => {
+  const restore = withMockDocument(RIM_TEST_MASK);
+  try {
+    const sheet = makeMockSheet(RIM_TEST_MASK, 8, 6);
+    const { ctx, fills } = recordingContext();
+    const directions: [number, number][] = [
+      [0, -1],
+      [0, 1],
+      [1, 0],
+      [-1, 0],
+      [0.7, -0.7],
+      [-0.7, -0.7],
+      [0.72, 0.69],
+      [-0.5, 0.86],
+      [0.99, 0.12],
+      [0.1, -0.99],
+      [-0.1, 0.1],
+    ];
+    for (const [dx, dy] of directions) {
+      for (const flip of [false, true]) {
+        fills.length = 0;
+        drawActorRim(ctx, sheet, 0, {
+          x: 32,
+          y: 40,
+          flip,
+          alpha: 0.8,
+          light: { dx, dy, color: "#58e8a8", alpha: 0.5 },
+        });
+        expect(ctx.fillStyle).toBe("#000000");
+        expect(ctx.globalAlpha).toBe(0.8);
+        const expected = new Map<string, number>();
+        for (const p of rimPixels(RIM_TEST_MASK, 8, 6, flip ? -dx : dx, dy)) {
+          const left = Math.round(32 - 8 / 2);
+          const px = left + (flip ? 8 - 1 - p.x : p.x);
+          expected.set(`${px},${Math.round(40 - 6) + p.y}`, Math.min(1, 0.5 * 0.8 * p.weight));
+        }
+        const painted = new Map<string, number>();
+        for (const f of fills) {
+          expect(f.color).toBe("#58e8a8");
+          for (let yy = f.y; yy < f.y + f.h; yy++) {
+            for (let xx = f.x; xx < f.x + f.w; xx++) {
+              const key = `${xx},${yy}`;
+              expect(painted.has(key)).toBe(false);
+              painted.set(key, f.alpha);
+            }
+          }
+        }
+        expect(painted.size).toBe(expected.size);
+        for (const [key, alpha] of expected) {
+          expect(painted.has(key)).toBe(true);
+          expect(painted.get(key) ?? -1).toBeCloseTo(alpha, 12);
+        }
+      }
+    }
+    const before = lanReflectionCacheInfo();
+    for (let i = 0; i < 120; i++) {
+      const dx = Math.sin(i * 1.7);
+      const dy = Math.cos(i * 2.3);
+      drawActorRim(ctx, sheet, 0, {
+        x: 32,
+        y: 40,
+        light: { dx, dy, color: "#58e8a8", alpha: 0.4 },
+      });
+    }
+    const after = lanReflectionCacheInfo();
+    expect(after.frames - before.frames).toBe(0);
+    expect(after.rims - before.rims).toBe(0);
+  } finally {
+    restore();
+  }
+});
+
+test("V46: la primera dirección de cada signo crea como máximo 8 entradas", () => {
+  const restore = withMockDocument(RIM_TEST_MASK);
+  try {
+    const sheet = makeMockSheet(RIM_TEST_MASK, 8, 6);
+    const { ctx } = recordingContext();
+    const before = lanReflectionCacheInfo();
+    for (let i = 0; i < 160; i++) {
+      const angle = (i / 160) * Math.PI * 2;
+      drawActorRim(ctx, sheet, 0, {
+        x: 32,
+        y: 40,
+        light: { dx: Math.cos(angle), dy: Math.sin(angle), color: "#58e8a8", alpha: 0.4 },
+      });
+    }
+    const after = lanReflectionCacheInfo();
+    expect(after.frames - before.frames).toBe(1);
+    expect(after.masks - before.masks).toBe(1);
+    expect(after.rims - before.rims).toBe(8);
+    for (let i = 0; i < 40; i++) {
+      const angle = i * 0.37;
+      drawActorRim(ctx, sheet, 0, {
+        x: 32,
+        y: 40,
+        light: { dx: Math.cos(angle), dy: Math.sin(angle), color: "#58e8a8", alpha: 0.4 },
+      });
+    }
+    expect(lanReflectionCacheInfo().rims - after.rims).toBe(0);
+  } finally {
+    restore();
+  }
+});
+
+test("V46: la sombra cacheada emite los mismos rectángulos anclados y reflejados", () => {
+  const footMask = new Uint8Array(8 * 6);
+  for (const [x, y] of [
+    [1, 5],
+    [2, 5],
+    [5, 4],
+    [5, 5],
+    [6, 5],
+  ] as const) {
+    footMask[y * 8 + x] = 1;
+  }
+  const restore = withMockDocument(footMask);
+  try {
+    const sheet = makeMockSheet(footMask, 8, 6);
+    const before = lanReflectionCacheInfo();
+    for (const flip of [false, true]) {
+      for (const [x, y] of [
+        [40, 100],
+        [41.3, 100.7],
+      ] as const) {
+        const { ctx, fills } = recordingContext();
+        expect(drawLanContactShadow(ctx, { sheet, frame: 0, x, y, flip })).toBe(true);
+        const expected = contactShadowRects(footMask, 8, 6, { x, y, flip });
+        expect(fills.map((f) => ({ x: f.x, y: f.y, w: f.w, h: f.h }))).toEqual(expected);
+        expect(fills.every((f) => f.color === "rgba(16, 8, 24, 0.3)" && f.alpha === 0.8)).toBe(
+          true,
+        );
+        expect(ctx.fillStyle).toBe("#000000");
+        expect(ctx.globalAlpha).toBe(0.8);
+      }
+    }
+    const after = lanReflectionCacheInfo();
+    expect(after.frames - before.frames).toBe(1);
+    expect(after.masks - before.masks).toBe(1);
+    expect(after.feet - before.feet).toBe(1);
+    const { ctx } = recordingContext();
+    for (let i = 0; i < 30; i++) {
+      expect(drawLanContactShadow(ctx, { sheet, frame: 0, x: i, y: i, flip: i % 2 === 0 })).toBe(
+        true,
+      );
+    }
+    expect(lanReflectionCacheInfo().feet - after.feet).toBe(0);
+  } finally {
+    restore();
+  }
+});
 
 test("V46: sin máscara de imagen la sombra nueva no se dibuja y no toca otros mapas", () => {
   const state = newGame();

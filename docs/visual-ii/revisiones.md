@@ -29,6 +29,8 @@
 
 ## Referencia de la LAN
 
+En la optimización posterior de V46 se compararon 49 PNG, 17.664 bordes y 736 sombras con `0d161d6`, sin diferencias. La mediana del coste de dibujar el borde bajó un 58,2 %; la de la escena junto al monitor, un 3,1 %. El dibujo agrupa rectángulos con `beginPath()`, por lo que debe ejecutarse fuera de trazados pendientes.
+
 Base de comparación: `ecb5620`. [Plan de trabajo #146](https://github.com/rechedev9/mediavida-trigger/issues/146).
 Cada fila recoge el resultado de la revisión del ticket. La validación integrada de la LAN corresponde a V53 y la de campaña a V66.
 
