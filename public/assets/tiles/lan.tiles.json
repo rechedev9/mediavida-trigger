@@ -263,6 +263,34 @@
     "mochila": {
       "index": 69,
       "solid": false
+    },
+    "clan-lead": {
+      "index": 70,
+      "solid": false
+    },
+    "clan-cans": {
+      "index": 71,
+      "solid": false
+    },
+    "clan-hda": {
+      "index": 72,
+      "solid": false
+    },
+    "pizza-open": {
+      "index": 73,
+      "solid": false
+    },
+    "pizza-side": {
+      "index": 74,
+      "solid": false
+    },
+    "tech-fan": {
+      "index": 75,
+      "solid": false
+    },
+    "tech-ports": {
+      "index": 76,
+      "solid": false
     }
   }
 }

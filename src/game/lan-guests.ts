@@ -2,6 +2,7 @@ import type { MapDef } from "../data/map-types";
 import { timeline } from "../data/timeline";
 import { SCREEN_H, SCREEN_W } from "../engine/screen";
 import { TILE } from "../engine/tilemap";
+import { abandonedSeat, drawLanDesks } from "./lan-desks";
 import type { GameState } from "./state";
 
 const OUTLINE = "#100818";
@@ -324,7 +325,10 @@ export function drawLanGuests(
   const still = s.settings.reducedMotion;
   const anim = still ? 0 : t;
   const repaired = !!s.flags.repaired;
+  drawLanDesks(ctx, map, cx, cy);
   for (const guest of buildGuests(map)) {
+    // Conservar los gestos y las fases de los demás puestos.
+    if (abandonedSeat(guest.x, guest.y)) continue;
     const ox = Math.round(guest.x * TILE - cx);
     const oy = Math.round(guest.y * TILE - cy);
     if (ox + TILE <= 0 || oy + TILE <= 0 || ox >= SCREEN_W || oy >= SCREEN_H) continue;
