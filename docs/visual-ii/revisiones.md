@@ -1,5 +1,9 @@
 # Visual II · Revisiones independientes
 
+## Comparación después de optimizar
+
+Las 15 comparaciones específicas de V59 dieron imágenes idénticas. Al repetir las 73 capturas de integración de `0d161d6` en `14eba64`, 65 archivos coincidieron byte por byte, incluidos los 27 tácticos. En las ocho imágenes del Núcleo se observaron diferencias máximas de dos niveles por canal RGB sobre 255 y ninguna en alfa. En el diálogo de Lagvos cambiaron 8.311 píxeles en un nivel como máximo. No se apreciaron cambios de geometría ni de texto.
+
 ## Segunda fase
 
 - **V54 · #157 — Astra / DeepSeek · PASS tras corrección.** Se retiraron cinco losas sobre el empedrado. La prueba comprueba la superficie completa de cada losa. Tute, la vitrina y el héroe se distinguen con cartel y bajo las copas.
@@ -26,6 +30,8 @@
 - **V64 · #167 — Astra / DeepSeek · PASS tras corrección.** Cámara y control coinciden en ida, vuelta y omisión. El corte reducido y la omisión se comprobaron por prueba automática. Las simulaciones de retorno ahora avanzan el reloj de la transición y lo restauran al terminar.
 
 - **V65 · #168 — Astra / DeepSeek · PASS tras corrección.** Los cuatro símbolos se seleccionan por identificador de ruta. El aliado requiere una bandera de acuerdo activa. Se verificaron los ocho epílogos, los saltos y la vuelta sin decidir.
+
+- **V66 · #169 — DeepSeek / Astra · PASS tras corrección.** [Auditoría final](v66.md). El revisor recalculó los tiempos y verificó las 40 escenas. El Núcleo recupera la mediana y el p95 de la base. Se documentan el coste adicional de cinco zonas y las pruebas físicas pendientes.
 
 ## Referencia de la LAN
 
