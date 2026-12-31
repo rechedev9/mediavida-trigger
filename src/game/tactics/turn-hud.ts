@@ -58,7 +58,11 @@ export function hudRow(
     }
   }
   const limit = 248 - x - (right ? measureText(right) + 6 : 0);
-  drawText(ctx, fitLabel(text, limit), { x, y, color, spoken });
+  // Si basta con estrechar el separador del contador, conservar el objetivo entero.
+  const compact =
+    selected && measureText(text) > limit ? text.replace(/^(\d+\/\d+)  /, "$1 ") : text;
+  const label = measureText(compact) <= limit ? compact : fitLabel(text, limit);
+  drawText(ctx, label, { x, y, color, spoken });
   if (right)
     drawText(ctx, right, { x: 248, y, align: "right", color: selected ? white : "#b8e0f8" });
 }

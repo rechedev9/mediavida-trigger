@@ -1,6 +1,8 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
+import * as gfx from "../src/engine/gfx";
+import { chars, widths } from "../public/assets/ui/font.json";
 import { measureText, setWindowTheme, WINDOW_THEMES } from "../src/engine/gfx";
-import { hudRow, incomingRow } from "../src/game/tactics/turn-hud";
+import { hudRow, incomingRow, orderKeys } from "../src/game/tactics/turn-hud";
 import { exposure } from "../src/game/tactics/guidance";
 import type { Match, Unit } from "../src/game/tactics/types";
 
@@ -76,6 +78,34 @@ test("V52: esquivar deja dos aliados expuestos", () => {
 function isCtx(o: object): o is CanvasRenderingContext2D {
   return "fillText" in o;
 }
+
+test("V52: Tormenta de Quotes, Gran Troll y Z: usar caben con la fuente real", () => {
+  const calls: { text: string; x: number }[] = [];
+  const ctx = {
+    fillRect() {},
+    fillText(text: string, x: number) {
+      calls.push({ text, x });
+    },
+  };
+  if (!isCtx(ctx)) throw Error();
+  const label = "Tormenta de Quotes > Gran Troll";
+  const selection = `1/5  ${label}`;
+  const atlas = spyOn(gfx, "measureText").mockImplementation((s) =>
+    Array.from(s).reduce((sum, c) => sum + (widths[chars.indexOf(c)] ?? 6), 0),
+  );
+  try {
+    const keys = orderKeys("orders", undefined, false, selection);
+    hudRow(ctx, 194, selection, keys);
+    const left = calls[3],
+      right = calls[7];
+    if (!left || !right) throw Error();
+    expect(left.text.replace("  ", " ")).toBe(`1/5 ${label}`);
+    expect(right.text).toBe("Z: usar");
+    expect(left.x + gfx.measureText(left.text) + 6).toBeLessThanOrEqual(right.x);
+  } finally {
+    atlas.mockRestore();
+  }
+});
 
 test("V52: teclas y costes tienen espacio propio aunque el nombre desborde", () => {
   const calls: { text: string; x: number }[] = [];
