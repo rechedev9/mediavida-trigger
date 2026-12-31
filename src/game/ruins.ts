@@ -2,6 +2,7 @@ import type { MapDef } from "../data/map-types";
 import { timeline } from "../data/timeline";
 import { SCREEN_H, SCREEN_W } from "../engine/screen";
 import { TILE } from "../engine/tilemap";
+import { drawServerRoom } from "./server-room";
 import type { GameState } from "./state";
 
 type Ctx = CanvasRenderingContext2D;
@@ -576,5 +577,8 @@ export function drawRuins(
   if (panelOk) {
     const sx = layout.panelX * TILE - ox;
     if (onScreen(sx, wallY, 64, TILE)) drawPanel(ctx, sx, wallY, p, signal, blink);
+  }
+  if (map.id === "futuro") {
+    drawServerRoom(ctx, map, ox, oy, still ? 0 : Math.floor(clock * 4), canDraw);
   }
 }

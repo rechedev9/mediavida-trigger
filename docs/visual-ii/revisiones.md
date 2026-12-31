@@ -1,5 +1,11 @@
 # Visual II · Revisiones independientes
 
+## Segunda fase
+
+- **V57 · #160 — Astra / DeepSeek · PASS.** Siete estados, cuatro rutas y cinco siluetas de terminal. El jefe oculta parcialmente la terminal norte de columna 14, como en la base. El repetidor de entrada muestra su estado. Las 13 pruebas de la sala y sus variantes pasaron.
+
+## Referencia de la LAN
+
 Base de comparación: `ecb5620`. [Plan de trabajo #146](https://github.com/rechedev9/mediavida-trigger/issues/146).
 Cada fila recoge el resultado de la revisión del ticket. La validación integrada de la LAN corresponde a V53 y la de campaña a V66.
 
