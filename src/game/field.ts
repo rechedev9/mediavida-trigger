@@ -3,6 +3,8 @@ import type { LegendEntry, MapDef, NpcDef, Script, SpawnDef } from "../data/map-
 import { mapDef } from "../data/maps";
 import { campaignMap } from "../data/timeline";
 import { drawLanStomp } from "./lan-pulse";
+import { drawLanDirection, shadeLanRunner } from "./lan-direction";
+import { drawLanContactShadow, lanActorLight } from "./lan-reflection";
 import { drawScenery, drawTimeline } from "./timeline-art";
 import {
   bannerAlpha,
@@ -59,6 +61,7 @@ import {
   IDLE_GESTURE_DURATION,
   IDLE_GESTURE_OFFSETS,
   IDLE_GESTURE_PERIOD,
+  resolveActorFrame,
 } from "./sprites";
 import {
   activeIds,
@@ -924,6 +927,7 @@ export class FieldScene implements Scene, ScriptApi {
           });
       }
     }
+    if (this.map.id === "lan") shadeLanRunner(ctx, camX, camY);
     for (const s of this.map.saves) {
       drawTile(ctx, set, {
         name: "save",
@@ -945,6 +949,7 @@ export class FieldScene implements Scene, ScriptApi {
     }
     this.drawOver({ ctx, set, front: false });
     drawTimeline(ctx, this.map, this.state, camX, camY, time);
+    if (this.map.id === "lan") drawLanDirection(ctx, this.state, camX, camY);
     drawScenery(ctx, this.map, this.state, camX, camY, time);
     if (this.lanStompRemaining > 0) {
       drawLanStomp(ctx, this.map, this.state, camX, camY, time, this.lanStompRemaining);
@@ -980,9 +985,38 @@ export class FieldScene implements Scene, ScriptApi {
     const actors: Actor[] = opts.actors
       ? [...this.npcs.filter((n) => n.visible && n.sheet), ...this.followers, this.player]
       : [];
-    for (const a of actors) drawShadow(ctx, { x: a.x - camX, y: a.y - camY, w: 12 });
+    for (const a of actors) {
+      const x = a.x - camX;
+      const y = a.y - camY;
+      if (this.map.id === "lan") {
+        const { tag, flip } = facingTag(a);
+        const pose = resolveActorFrame({
+          sheet: a.sheet,
+          tag,
+          t: a.t,
+          distance: a.dist,
+          idleGesture: this.idleGestureOn(a),
+        });
+        if (
+          pose &&
+          drawLanContactShadow(ctx, {
+            sheet: pose.sheet,
+            frame: pose.frame,
+            x,
+            y,
+            flip,
+          })
+        )
+          continue;
+      }
+      drawShadow(ctx, { x, y, w: 12 });
+    }
     for (const a of actors) {
       const { tag, flip } = facingTag(a);
+      const light =
+        this.map.id === "lan"
+          ? lanActorLight(this.map, this.state, { x: a.x, y: a.y }, time)
+          : undefined;
       list.push({
         y: a.y,
         draw: () =>
@@ -996,6 +1030,7 @@ export class FieldScene implements Scene, ScriptApi {
             y: a.y - camY,
             flip,
             color: a.color,
+            ...(light ? { light } : {}),
           }),
       });
     }

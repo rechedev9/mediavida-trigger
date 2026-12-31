@@ -78,7 +78,7 @@ function floorBelow(ground: string[], x: number, y: number): number {
  * sobre la pantalla, el LED, la silla de la última fila ni las celdas ajenas.
  */
 export function drawLanLight(
-  ctx: CanvasRenderingContext2D,
+  ctx: Pick<CanvasRenderingContext2D, "globalAlpha" | "fillStyle" | "fillRect">,
   map: MapDef,
   s: GameState,
   cx: number,
@@ -88,7 +88,7 @@ export function drawLanLight(
   if (map.id !== "lan") return;
   const route = timeline(s);
   const linked = Boolean(s.flags.repaired) && (route === "trace" || route === "copy");
-  const profile = lightProfile(route, linked, t);
+  const profile = lightProfile(route, linked, s.settings.reducedMotion ? 0 : t);
   const prevAlpha = ctx.globalAlpha;
   const prevStyle = ctx.fillStyle;
   // No se pinta sobre invitados, enemigos, cofres ni puntos de guardado.

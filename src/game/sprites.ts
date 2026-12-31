@@ -1,5 +1,6 @@
 import { getImage, getSheet, type Sheet } from "../engine/assets";
 import { drawFrame, tagFrame } from "../engine/gfx";
+import { drawActorRim, type ActorLight } from "./lan-reflection";
 import { faceRow, type FaceExpression } from "./script-api";
 
 export type ActorDraw = {
@@ -14,6 +15,8 @@ export type ActorDraw = {
   y: number;
   flip?: boolean;
   alpha?: number;
+  /** LAN only: reflejo de los CRT activos sobre el borde que mira a la luz. */
+  light?: ActorLight;
   loop?: boolean;
   /** Placeholder color and size while the sprite is missing. */
   color: string;
@@ -49,7 +52,12 @@ export const IDLE_GESTURE_OFFSETS: Readonly<Record<string, number>> = {
   "chars/xboss": 6.25,
 };
 
-function actorFrame(sheet: Sheet, tag: string, a: ActorDraw, t: number): number {
+function actorFrame(
+  sheet: Sheet,
+  tag: string,
+  a: { sheet: string; idleGesture?: boolean; loop?: boolean },
+  t: number,
+): number {
   const range = sheet.tags.get(tag);
   if (range === undefined) return 0;
   // Gesture sheets always rest on their neutral frame unless the field enables the brief pulse;
@@ -61,12 +69,19 @@ function actorFrame(sheet: Sheet, tag: string, a: ActorDraw, t: number): number 
   return tagFrame(sheet, tag, t, a.loop ?? true);
 }
 
-export function drawActor(ctx: CanvasRenderingContext2D, a: ActorDraw): void {
+export type ActorPoseInput = {
+  sheet: string;
+  tag: string;
+  t: number;
+  distance?: number;
+  idleGesture?: boolean;
+  loop?: boolean;
+};
+
+/** Resuelve hoja y fotograma con los mismos reemplazos que drawActor. */
+export function resolveActorFrame(a: ActorPoseInput): { sheet: Sheet; frame: number } | null {
   const sheet = getSheet(a.sheet);
-  if (!sheet) {
-    drawPlaceholder(ctx, a);
-    return;
-  }
+  if (!sheet) return null;
   let tag = a.tag;
   while (!sheet.tags.has(tag) && FALLBACK_TAG[tag]) tag = FALLBACK_TAG[tag] ?? "idle-down";
   let t = a.t;
@@ -77,6 +92,16 @@ export function drawActor(ctx: CanvasRenderingContext2D, a: ActorDraw): void {
     t = ((a.distance / WALK_CYCLE_DISTANCE) % 1) * cycle;
   }
   const frame = actorFrame(sheet, tag, a, t);
+  return { sheet, frame };
+}
+
+export function drawActor(ctx: CanvasRenderingContext2D, a: ActorDraw): void {
+  const pose = resolveActorFrame(a);
+  if (!pose) {
+    drawPlaceholder(ctx, a);
+    return;
+  }
+  const { sheet, frame } = pose;
   drawFrame(ctx, sheet, {
     x: a.x,
     y: a.y,
@@ -84,6 +109,15 @@ export function drawActor(ctx: CanvasRenderingContext2D, a: ActorDraw): void {
     ...(a.flip ? { flip: true } : {}),
     ...(a.alpha !== undefined ? { alpha: a.alpha } : {}),
   });
+  if (a.light) {
+    drawActorRim(ctx, sheet, frame, {
+      x: a.x,
+      y: a.y,
+      ...(a.flip ? { flip: true } : {}),
+      ...(a.alpha !== undefined ? { alpha: a.alpha } : {}),
+      light: a.light,
+    });
+  }
 }
 
 /** A flat oval under the feet; drawn before every actor so it never covers one. */
