@@ -13,6 +13,7 @@ import { NamingScene } from "./game/naming";
 import { StartScene } from "./game/start";
 import { loadGame, newGame, type GameState } from "./game/state";
 import { TitleScene } from "./game/title";
+import { demoState } from "./game/tactics/demo";
 
 const STEP = 1 / 60;
 const FX: readonly FxId[] = [
@@ -108,7 +109,9 @@ async function boot(): Promise<void> {
   game.hooks.title = showTitle;
   game.hooks.continueGame = () => startGame({ load: true });
   game.fade.alpha = 0;
-  game.stack.reset(new StartScene(showTitle));
+  const demo = demoState();
+  if (demo) await enterGame(demo);
+  else game.stack.reset(new StartScene(showTitle));
 
   let last = performance.now();
   let acc = 0;

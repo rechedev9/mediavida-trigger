@@ -1,6 +1,24 @@
-import type { MapDef } from "../map-types";
+import type { MapDef, Script } from "../map-types";
 import { timeline } from "../timeline";
 import { open, solid } from "./legend";
+
+export const VOTE_PROOF_FLAG = "vote-proof";
+export const VOTE_PROOF_LINE =
+  "En la mesa hay papeletas manipuladas del voto 125: dos están firmadas por la misma mano. Con esta prueba podéis impugnar ese voto o convencer a un testigo de que diga la verdad.";
+
+function tacticsAll(): boolean {
+  try {
+    return new URLSearchParams(globalThis.location?.search).get("tactics") === "all";
+  } catch {
+    return false;
+  }
+}
+
+const examineBallots: Script = async (api) => {
+  if (!tacticsAll()) return;
+  if (!api.flag(VOTE_PROOF_FLAG)) api.setFlag(VOTE_PROOF_FLAG);
+  await api.say(null, VOTE_PROOF_LINE);
+};
 
 export const mafia: MapDef = {
   id: "mafia",
@@ -59,6 +77,13 @@ export const mafia: MapDef = {
           "Yo soy del pueblo. Lo juro. Puedes mirar mis mensajes: todos son de pueblo.",
         ),
     },
+    {
+      id: "papeletas-125",
+      sprite: null,
+      x: 3,
+      y: 10,
+      talk: examineBallots,
+    },
   ],
   warps: [{ x: 9, y: 15, w: 2, to: "oro", tx: 14, ty: 4, dir: "down" }],
   spawns: [
@@ -85,7 +110,9 @@ export const mafia: MapDef = {
       after: async (api) => {
         await api.say(
           null,
-          "El Banhammer cae al suelo y se queda quieto. Por fin es solo un martillo.",
+          api.flag("agreement:mafia:boss")
+            ? "Se retira la acusación. Sin votos que contar, el martillo vuelve a su sitio."
+            : "El Banhammer cae al suelo y se queda quieto. Por fin es solo un martillo.",
         );
         api.sfx("portal");
         await api.flash("#ffe0a0");

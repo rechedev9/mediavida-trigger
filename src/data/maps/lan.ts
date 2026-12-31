@@ -1,9 +1,12 @@
 import type { MapDef } from "../map-types";
 import type { ScriptApi } from "../../game/script-api";
+import { tacticalEnabled } from "../../game/tactics/mode";
 import { decide, timeline, visitLanMod } from "../timeline";
 import { open, solid } from "./legend";
 
 const MYSTEE_CLUE = "Yo estaba en el PC 06. El 07, justo al lado, estaba desenchufado.";
+const PROOF_RECORD =
+  "El monitor del PC del fondo muestra el registro del hilo #69: lo abrió otro usuario (Invitado) antes de que el Gran Troll escribiera su primer mensaje.";
 
 async function announceMysteeClue(api: ScriptApi) {
   if (timeline(api.state) !== "trace" || api.flag("pista-mystee")) return;
@@ -17,6 +20,14 @@ async function visitLanModWithClue(api: ScriptApi) {
     api.setFlag("pista-mystee");
     await api.say("mystee", MYSTEE_CLUE);
   }
+}
+
+// Puesto opcional: PC del fondo a la izquierda, coordenada mundo (2, 12); se examina desde (2, 13).
+async function examineLanProof(api: ScriptApi) {
+  if (!tacticalEnabled()) return;
+  const reread = api.flag("lan-proof") !== 0;
+  api.setFlag("lan-proof");
+  await api.say(null, reread ? `Vuelves a leer el registro. ${PROOF_RECORD}` : PROOF_RECORD);
 }
 
 export const lan: MapDef = {
@@ -96,6 +107,12 @@ export const lan: MapDef = {
             "stiles@preocupacion",
             "Ese hilo es el que alguien ha necroposteado en 2026. Si lo cerramos aquí, a lo mejor se arregla todo.",
           );
+          if (tacticalEnabled() && !api.flag("lan-proof")) {
+            await api.say(
+              "stiles@preocupacion",
+              "Si dice que el hilo #69 es suyo, en el PC del fondo a la izquierda tiene que quedar el registro de quién lo abrió.",
+            );
+          }
         }
         await api.say(
           "mystee@alegria",
@@ -182,6 +199,13 @@ export const lan: MapDef = {
         ),
     },
     {
+      id: "registro-lan",
+      sprite: null,
+      x: 2,
+      y: 12,
+      talk: examineLanProof,
+    },
+    {
       id: "viejo-mod",
       sprite: "npc-viejo-mod",
       x: 15,
@@ -234,11 +258,33 @@ export const lan: MapDef = {
           "gran-troll",
           "¿Venís a darme la razón? Este hilo es MÍO. Lo abrí yo, lo bumpeo yo.",
         );
+        if (tacticalEnabled()) {
+          if (api.flag("lan-proof")) {
+            await api.say(
+              "tute07011988",
+              "El registro del PC del fondo dice otra cosa: el hilo #69 lo abrió otro usuario, Invitado, antes que tú. No es tuyo.",
+            );
+            await api.say(
+              "gran-troll@preocupacion",
+              "¡Ese registro está manipulado! ¡Lo borro, lo borro, lo borro!",
+            );
+          } else {
+            await api.say(
+              "stiles@preocupacion",
+              "En los PC de la LAN tiene que quedar el registro del hilo #69. Mirad el del fondo a la izquierda.",
+            );
+          }
+        }
         await api.say("tute07011988", "Venimos a cerrarlo, que en 2026 nos está lloviendo spam.");
         await api.say("gran-troll", "¡Pues que llueva! ¡Zasca!");
       },
       after: async (api) => {
-        await api.say(null, "El Gran Troll se deshace en mensajes borrados.");
+        await api.say(
+          null,
+          api.flag("agreement:lan:boss")
+            ? "El Gran Troll edita su mensaje. Por primera vez, le da las gracias al autor del hilo."
+            : "El Gran Troll se deshace en mensajes borrados.",
+        );
         api.sfx("portal");
         await api.flash("#c0d0ff");
         api.setFlag("lan-boss");

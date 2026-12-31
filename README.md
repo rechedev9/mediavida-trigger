@@ -12,6 +12,14 @@ RPG de navegador al estilo de los clásicos de 16 bits, ambientado en [Mediavida
 
 ![Pantalla de título, combate contra Lagvos y diálogo de Don_Verde](docs/assets/banner.png)
 
+## Probar el combate táctico
+
+Añade `?demo=lan&tactics=1` a la URL local para empezar frente al Gran Troll en una partida desechable. Para comparar con el combate clásico desde el mismo punto, usa `?demo=lan`. El guardado de la demo está separado.
+
+En cada turno puedes mover hasta cuatro casillas, actuar y elegir **Fin de turno** cuando estés listo. Las flechas cambian la selección, Z confirma y X vuelve atrás. C abre el historial o los detalles de una orden; Mayús muestra la ayuda. Prueba a salir del área de Flame, cortar la corriente o buscar el registro del hilo antes de hablar con el Troll.
+
+Para jugar la campaña experimental desde el título, usa `?tactics=all`. Comparte la partida normal y conserva las decisiones al volver al ATB. [Modos, guardados y comprobaciones](docs/entrega-tactica.md).
+
 ## Por qué
 
 - **El foro como mundo.** La Plaza del Pueblo en 2026, la era de los clanes en 2005, la Edad de Oro del OFF-Topic en 2011 y un 2036 lleno de bots.

@@ -143,7 +143,12 @@ export const cueva: MapDef = {
         );
       },
       after: async (api) => {
-        await api.say("ia", "Error... contexto agotado... resumiendo conversación...");
+        await api.say(
+          "ia",
+          api.flag("agreement:cueva:boss")
+            ? "Corrección aceptada. Cedo el acceso y entro en reposo."
+            : "Error... contexto agotado... resumiendo conversación...",
+        );
         api.shake(0.8);
         api.sfx("portal");
         await api.flash("#a0ffe0");

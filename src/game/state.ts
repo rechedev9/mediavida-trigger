@@ -42,6 +42,11 @@ export type GameState = {
 };
 
 const SAVE_KEY = "mediavida-trigger.save.v1";
+function saveKey(): string {
+  return new URLSearchParams(globalThis.location?.search).get("demo") === "lan"
+    ? `${SAVE_KEY}.demo`
+    : SAVE_KEY;
+}
 const DIRS: readonly Dir[] = ["down", "up", "left", "right"];
 
 function newMember(id: string, level = 1): MemberState {
@@ -182,7 +187,7 @@ export function parseSave(text: string): GameState | null {
 
 export function saveGame(s: GameState): boolean {
   try {
-    localStorage.setItem(SAVE_KEY, serialize(s));
+    localStorage.setItem(saveKey(), serialize(s));
     return true;
   } catch {
     return false;
@@ -191,7 +196,7 @@ export function saveGame(s: GameState): boolean {
 
 export function loadGame(): GameState | null {
   try {
-    const text = localStorage.getItem(SAVE_KEY);
+    const text = localStorage.getItem(saveKey());
     return text ? parseSave(text) : null;
   } catch {
     return null;

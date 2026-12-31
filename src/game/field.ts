@@ -23,6 +23,14 @@ import {
 } from "../engine/tilemap";
 import { autotile } from "./autotile";
 import { BattleScene } from "./battle";
+import { camp, tacticalCampaign, visit } from "./tactics/campaign";
+import { isTacticalEncounter, tacticalEnabled } from "./tactics/mode";
+import { prepareBattle, negotiate } from "./tactics/encounter";
+import { TacticalScene } from "./tactics/scene";
+import { reward } from "./tactics/rewards";
+import { writeBack } from "./tactics/outcome";
+import { frame } from "./tactics/framing";
+import { milestones } from "./tactics/milestone";
 import { choose, say } from "./dialogue";
 import { EndingScene } from "./ending";
 import { fadeTo, game, shake } from "./game";
@@ -137,7 +145,19 @@ export class FieldScene implements Scene, ScriptApi {
     await this.load(o);
     this.busy--;
     void fadeTo({ alpha: 0, seconds: 0.6 });
-    void this.run(this.map.onEnter);
+    this.arrive();
+  }
+
+  private arrive(): void {
+    const enter = this.map.onEnter;
+    if (!tacticalCampaign()) {
+      if (enter) void this.run(enter);
+      return;
+    }
+    void this.run(async (api) => {
+      await enter?.(api);
+      await visit(api);
+    });
   }
 
   private async load(o: { map: string; x: number; y: number; dir: Dir }): Promise<void> {
@@ -159,27 +179,38 @@ export class FieldScene implements Scene, ScriptApi {
     this.player.gestureT = IDLE_GESTURE_OFFSETS[this.player.sheet] ?? 0;
     this.trail = [];
     this.rebuildFollowers();
-    this.npcs = this.map.npcs.map((def) => ({
-      id: def.id,
-      sheet: def.sprite ? `chars/${def.sprite}` : "",
-      color: def.color ?? "#a08868",
-      x: def.x * TILE + TILE / 2,
-      y: def.y * TILE + TILE,
-      dir: def.dir ?? "down",
-      moving: false,
-      t: Math.random(),
-      dist: 0,
-      gestureT: def.sprite ? (IDLE_GESTURE_OFFSETS[`chars/${def.sprite}`] ?? 0) : 0,
-      def,
-      visible: this.npcVisible(def),
-      wanderT: 1 + Math.random() * 2,
-    }));
+    // Keep map indices stable without drawing animation RNG for hidden tactical props.
+    this.npcs = this.map.npcs.map((def) => {
+      const enabled = this.includeNpc(def);
+      return {
+        id: def.id,
+        sheet: def.sprite ? `chars/${def.sprite}` : "",
+        color: def.color ?? "#a08868",
+        x: def.x * TILE + TILE / 2,
+        y: def.y * TILE + TILE,
+        dir: def.dir ?? "down",
+        moving: false,
+        t: enabled ? Math.random() : 0,
+        dist: 0,
+        gestureT: def.sprite ? (IDLE_GESTURE_OFFSETS[`chars/${def.sprite}`] ?? 0) : 0,
+        def,
+        visible: this.npcVisible(def),
+        wanderT: enabled ? 1 + Math.random() * 2 : 0,
+      };
+    });
     this.banner = 2.5;
     this.updateCamera();
     playMusic(this.map.music);
   }
 
+  private includeNpc(def: NpcDef): boolean {
+    if (def.id === "registro-lan" && !tacticalEnabled()) return false;
+    if (def.id === "papeletas-125" && !tacticalCampaign()) return false;
+    return true;
+  }
+
   private npcVisible(def: NpcDef): boolean {
+    if (!this.includeNpc(def)) return false;
     if (def.showIf && !flag(this.state, def.showIf)) return false;
     if (def.hideIf && flag(this.state, def.hideIf)) return false;
     return true;
@@ -496,7 +527,9 @@ export class FieldScene implements Scene, ScriptApi {
     const save = this.map.saves.find(
       (s) => (s.x === tx && s.y === ty) || (s.x === ptx && s.y === pty),
     );
-    return save ? { label: "Guardar", script: () => this.saveMenu() } : null;
+    return save
+      ? { label: "Guardar", script: () => (tacticalCampaign() ? camp(this) : this.saveMenu()) }
+      : null;
   }
 
   private checkWarps(): void {
@@ -542,6 +575,7 @@ export class FieldScene implements Scene, ScriptApi {
   }
 
   private spawnVisible(s: SpawnDef): boolean {
+    if (flag(this.state, `agreement:${this.map.id}:${s.id}`)) return false;
     if (this.defeated.has(s.id)) return false;
     if (s.flag && flag(this.state, s.flag)) return false;
     if (s.requires && !flag(this.state, s.requires)) return false;
@@ -556,9 +590,30 @@ export class FieldScene implements Scene, ScriptApi {
       const sy = s.y * TILE + TILE;
       if (Math.hypot(sx - this.player.x, sy - this.player.y) > 22) continue;
       void this.run(async (api) => {
-        if (s.before) await s.before(api);
-        const won = await this.battle(s.encounter);
+        const tactical = tacticalCampaign() || isTacticalEncounter(this.map.id, s.encounter);
+        if (tacticalCampaign()) {
+          const gains = milestones(this.state);
+          if (gains.length) await say(null, gains.join("\n"));
+        }
+        const choice = tactical ? await negotiate(api, s) : "fight";
+        if (choice === "leave") {
+          this.cooldown = 2.5;
+          return;
+        }
+        if (choice === "fight" && s.before) await s.before(api);
+        const won = choice === "deal" || (await this.battle(s.encounter, s));
         if (!won) return;
+        if (choice === "deal") {
+          const paid = this.map.id === "lan" && s.id === "s3" && api.flag("s3-bargain") === 3;
+          const lines = reward(
+            this.state,
+            s.encounter,
+            `${this.map.id}:${s.id}`,
+            paid ? "paid" : "deal",
+          );
+          this.setFlag(`agreement:${this.map.id}:${s.id}`);
+          if (lines.length) await say(null, lines.join("\n"));
+        }
         this.defeated.add(s.id);
         if (s.flag) this.setFlag(s.flag);
         if (s.after) await s.after(api);
@@ -905,16 +960,40 @@ export class FieldScene implements Scene, ScriptApi {
     await say(null, `Has obtenido: ${def.name}${n > 1 ? ` x${n}` : ""}.`);
   }
 
-  async battle(e: Encounter): Promise<boolean> {
+  async battle(e: Encounter, spawn?: SpawnDef): Promise<boolean> {
     playSfx("buzz");
     await this.flash("#ffffff");
-    const scene = new BattleScene({
-      encounter: e,
-      backdrop: (ctx) => this.drawWorld(ctx, { actors: false }),
-    });
+    const match =
+      tacticalCampaign() || isTacticalEncounter(this.map.id, e)
+        ? prepareBattle(this.state, this.map, e, spawn)
+        : null;
+    const scene = match
+      ? new TacticalScene(match, e, (ctx) => {
+          const previous = this.cam;
+          this.cam = frame(match, match.units.find((v) => v.key === match.order[0]) ?? this.state);
+          try {
+            this.drawWorld(ctx, { actors: false });
+          } finally {
+            this.cam = previous;
+          }
+        })
+      : new BattleScene({
+          encounter: e,
+          backdrop: (ctx) => this.drawWorld(ctx, { actors: false }),
+        });
     const result = await game.stack.run(scene);
+    if (match && (result === "win" || result === "run" || result === "deal")) {
+      writeBack(this.state, match);
+      if (result === "win" || result === "deal") {
+        playMusic("victory");
+        const key = `${this.map.id}:${spawn?.id ?? "intro"}`;
+        if (result === "deal") this.setFlag(`agreement:${key}`);
+        const lines = reward(this.state, e, key, result);
+        if (lines.length) await say(null, lines.join("\n"));
+      }
+    }
     playMusic(this.map.music);
-    if (result === "win") return true;
+    if (result === "win" || result === "deal") return true;
     if (result === "run") {
       this.cooldown = 2.5;
       const [vx, vy] = DIR_VEC[this.player.dir];
@@ -936,8 +1015,7 @@ export class FieldScene implements Scene, ScriptApi {
     await this.fadeOut(0.3);
     await this.load({ map: o.map, x: o.x, y: o.y, dir: o.dir ?? this.player.dir });
     await this.fadeIn(0.3);
-    const enter = this.map.onEnter;
-    if (enter) void this.run(enter);
+    this.arrive();
   }
 
   private npc(id: string): Npc | undefined {
