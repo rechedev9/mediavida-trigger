@@ -25,6 +25,7 @@ import { contest, pendingFlag, voteIntent } from "./vote";
 import { reserve } from "./reserve";
 import { nearby } from "./devices";
 import { togglePower } from "./power";
+import { reservationHint, partyRisk } from "./guidance";
 
 type Group = (label: string, hint: string, entries: Order[]) => void;
 export function extraOrders(m: Match, u: Unit, items: Record<string, number>, group: Group) {
@@ -32,7 +33,7 @@ export function extraOrders(m: Match, u: Unit, items: Record<string, number>, gr
     .filter((d) => d.kind === "power" && u.action)
     .map((d) => ({
       label: d.on ? "Cortar corriente" : "Dar corriente",
-      hint: d.on ? "Flame y Rayo al 50% en esta media fila." : "Reactiva Flame y Rayo.",
+      hint: `${d.on ? "Flame y Rayo al 50% en esta media fila." : "Reactiva Flame y Rayo."}\n${partyRisk({ ...m, devices: m.devices.map((v) => (v === d ? { ...d, on: !d.on } : v)) })}`,
       focus: d,
       apply: () => togglePower(m, u, d),
     }));
@@ -45,7 +46,7 @@ export function extraOrders(m: Match, u: Unit, items: Record<string, number>, gr
   ) {
     assists.push({
       label: "Reservar",
-      hint: "Un aliado podrá combinar en esta ronda.",
+      hint: reservationHint(m, u),
       apply: () => reserve(m, u),
     });
   }

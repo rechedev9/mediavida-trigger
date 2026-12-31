@@ -15,12 +15,14 @@ export const LIE_DECLINED = 4;
 export async function tellLie(api: ScriptApi): Promise<void> {
   if (api.flag(LIE_FLAG) !== 0) return;
   await api.say("zh3rox", "¿Y tú, novato? ¿Ya habías pisado una LAN como esta antes de 2005?");
-  const choice = await api.choose({
+  const prompt = {
     who: "zh3rox",
     text: "¿Qué le respondes?",
     choices: ["Mentir: «Ya jugué en la LAN de 2005»", "Decir la verdad: «Es mi primera LAN»"],
     preselect: 1,
-  });
+    cancel: "ignore" as const,
+  };
+  const choice = await api.choose(prompt);
   if (choice === 0) {
     api.setFlag(LIE_FLAG, LIE_TOLD);
     await api.say(
@@ -41,12 +43,14 @@ export async function confrontLie(api: ScriptApi): Promise<void> {
     "jastro@preocupacion",
     "Dijiste que ya jugaste allí, pero tu nombre no aparece por ninguna parte. Si fue una mentira, admítela y lo arreglamos hablando.",
   );
-  const answer = await api.choose({
+  const prompt = {
     who: "jastro",
     text: "¿Cómo respondes a la contradicción?",
     choices: ["Admitir la mentira", "Mantener la versión"],
     preselect: 0,
-  });
+    cancel: "ignore" as const,
+  };
+  const answer = await api.choose(prompt);
   if (answer === 0) {
     api.setFlag(LIE_FLAG, LIE_ADMITTED);
     await api.say(

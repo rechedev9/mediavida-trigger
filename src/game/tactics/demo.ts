@@ -1,22 +1,12 @@
 import { memberDef } from "../../data/party";
 import { maxHp, maxMp } from "../combat";
-import { newGame, type GameState } from "../state";
+import { isDemoMode, newGame, type GameState } from "../state";
 
 const DEMO_PARTY = ["novato", "stiles", "tute07011988"] as const;
 const DEMO_LEVEL = 4;
 /** Centro del pasillo frente al escenario: a 32 px del jefe, fuera del radio de 22 px. */
 const DEMO_X = 15;
 const DEMO_Y = 5;
-
-function demoParam(): string | null {
-  try {
-    const search = globalThis.location?.search;
-    if (typeof search !== "string") return null;
-    return new URLSearchParams(search).get("demo");
-  } catch {
-    return null;
-  }
-}
 
 /**
  * Partida desechable de la demo del Gran Troll, activa solo con `?demo=lan`.
@@ -25,7 +15,7 @@ function demoParam(): string | null {
  * escenario y fuera del radio que dispara cualquier encuentro.
  */
 export function demoState(): GameState | null {
-  if (demoParam() !== "lan") return null;
+  if (!isDemoMode()) return null;
 
   const state = newGame();
   state.heroName = "Novato";

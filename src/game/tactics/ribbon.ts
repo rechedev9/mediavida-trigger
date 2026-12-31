@@ -26,6 +26,14 @@ const COLORS = {
   nextMark: "#a8a0b8",
 } as const;
 
+/** Alias breves y legibles para nicks largos o con guion bajo. */
+const ALIASES: Readonly<Record<string, string>> = {
+  tute07011988: "Tute",
+  tute: "Tute",
+  don_verde: "Don Verde",
+  donverde: "Don Verde",
+};
+
 type Entry = { unit: Unit; reserved: boolean };
 
 function liveOrder(m: Match): Entry[] {
@@ -41,6 +49,12 @@ function liveOrder(m: Match): Entry[] {
     out.push({ unit, reserved: unit.reserved });
   }
   return out;
+}
+
+export function displayName(unit: Unit): string {
+  const byName = ALIASES[unit.name.trim().toLowerCase()];
+  if (byName) return byName;
+  return ALIASES[unit.id.trim().toLowerCase()] ?? unit.name;
 }
 
 function fitText(text: string, maxWidth: number): string {
@@ -98,9 +112,9 @@ function drawChip(
 
   drawSide(ctx, x + 1, unit.side === "party" ? COLORS.party : COLORS.enemy, unit.side === "party");
 
-  const right = reserved ? 7 : 4;
+  const right = reserved ? 7 : 3;
   const maxText = Math.max(0, w - TEXT_LEFT - right);
-  const label = fitText(unit.name, maxText);
+  const label = fitText(displayName(unit), maxText);
   if (label) {
     drawText(ctx, label, {
       x: x + TEXT_LEFT,
@@ -117,7 +131,9 @@ function drawChip(
  * Dibuja en la franja superior (x 0..255, y 0..15) la cola de turnos de `m.order`:
  * el primero vivo es el activo, el segundo es el siguiente y los KO o claves
  * ausentes no ocupan hueco. Los aliados llevan barra azul continua y los rivales
- * dos bloques rojos; las unidades con `reserved` muestran un candado. No muta `m`.
+ * dos bloques rojos; las unidades con `reserved` muestran un candado. Los nicks
+ * largos conocidos usan alias breves (tute07011988 → Tute, Don_Verde → Don Verde)
+ * para no quedar cortados. No muta `m`.
  */
 export function drawOrder(ctx: CanvasRenderingContext2D, m: Match): void {
   ctx.fillStyle = COLORS.strip;

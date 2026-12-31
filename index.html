@@ -21,6 +21,77 @@
         image-rendering: pixelated;
         image-rendering: crisp-edges;
       }
+      .reader-status,
+      .reader-open.compact:not(:focus-visible) {
+        position: fixed;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        border: 0;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+      .reader-open,
+      .reader button {
+        color: #ffe3a2;
+        background: #171322;
+        border: 1px solid #857296;
+        padding: 0.5rem;
+        font: 1rem system-ui;
+        cursor: pointer;
+      }
+      .reader-open {
+        position: fixed;
+        top: 4px;
+        left: 4px;
+      }
+      .reader {
+        color: #fff;
+        background: #0e0b15;
+        border: 2px solid #ffd16a;
+        width: min(45rem, 90vw);
+        max-height: 90dvh;
+        box-sizing: border-box;
+        font: 1rem/1.5 system-ui;
+        white-space: pre-line;
+        overflow-wrap: anywhere;
+      }
+      .focus-hint {
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        background: #100820;
+        color: #ffe3a2;
+        padding: 1rem;
+        font: 1rem system-ui;
+        pointer-events: none;
+      }
+      .reader h2 {
+        margin: 0;
+      }
+      .reader::backdrop {
+        background: #000c;
+      }
+      .reader-controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 1rem;
+        margin: 1rem 0;
+      }
+      .reader-controls input {
+        vertical-align: middle;
+      }
+      @media (forced-colors: active), (prefers-contrast: more) {
+        .reader,
+        .reader-open,
+        .reader button {
+          color: CanvasText;
+          background: Canvas;
+          border-color: CanvasText;
+        }
+      }
     </style>
   </head>
   <body>

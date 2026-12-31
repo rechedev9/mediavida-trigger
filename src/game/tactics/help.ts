@@ -13,24 +13,24 @@ const PAGES: readonly HelpPage[] = [
   {
     title: "Mover y atacar",
     paragraphs: [
-      "Flechas: eligen orden y casilla. WASD también mueve el cursor.",
+      "Flechas o WASD: mueven el cursor y eligen orden y casilla.",
       "Z o Enter: confirmar. X o Esc: cancelar.",
-      "Muévete por las casillas válidas y confirma para atacar.",
+      "Mover y actuar van en el mismo turno: muévete y ataca.",
     ],
   },
   {
     title: "Peligro y cobertura",
     paragraphs: [
-      "Las casillas marcadas avisan del próximo peligro: la zona que atacará el rival.",
-      "Muévete fuera de la zona antes de su ataque.",
-      "Una mesa entre ambos reduce el daño: eso es cobertura.",
+      "La zona marcada es la amenaza rival: puedes salir antes de su ataque.",
+      "Una mesa entre ambos reduce el daño: es cobertura.",
+      "Cortar corriente reduce a la mitad el daño en esa media fila.",
     ],
   },
   {
     title: "Reserva y fin de turno",
     paragraphs: [
-      "Reserva tu acción para un compañero posterior.",
-      "La reserva se combina con un compañero que actúe después en la misma ronda.",
+      "Reserva para STILES u otro compañero posterior.",
+      "Un combo combina la acción reservada de varios aliados en la misma ronda.",
       "El fin de turno es explícito: no se pasa solo; termina cuando acabes.",
     ],
   },
@@ -41,7 +41,7 @@ const PAD = 10;
 const HEADER_Y = PANEL.y + 6;
 const HEADER_RULE_Y = HEADER_Y + LINE_H + 1;
 const CONTENT_Y = HEADER_RULE_Y + 4;
-const FOOTER_RULE_Y = PANEL.y + PANEL.h - 26;
+const FOOTER_RULE_Y = PANEL.y + PANEL.h - 38;
 const FOOTER_Y = FOOTER_RULE_Y + 5;
 const BODY_GAP = 4;
 
@@ -96,9 +96,11 @@ function bodyRows(content: HelpPage, maxWidth: number): Row[] {
 
 /**
  * Dibuja la ayuda táctica como superposición sobre el lienzo de 256×224.
- * La página 0 enseña movimiento y ataque; la 1, peligro y cobertura; la 2,
- * reserva para un compañero posterior y fin explícito del turno. Solo dibuja:
- * el foco, la apertura, el cambio de página y el cierre los controla quien llama.
+ * La página 0 enseña movimiento y ataque en el mismo turno; la 1, la amenaza
+ * rival, la cobertura y la media fila sin corriente; la 2, la reserva para
+ * STILES y otros compañeros posteriores, el combo y el fin explícito del turno.
+ * Solo dibuja: el foco, la apertura, el cambio de página y el cierre los controla
+ * quien llama (Z avanza, izquierda/derecha cambian de página, X vuelve).
  */
 export function drawHelp(ctx: CanvasRenderingContext2D, page: number): void {
   const index = normalizePage(page);
@@ -129,5 +131,15 @@ export function drawHelp(ctx: CanvasRenderingContext2D, page: number): void {
 
   ctx.fillStyle = "#000000";
   ctx.fillRect(left, FOOTER_RULE_Y, maxWidth, 1);
-  drawText(ctx, "X o Esc: volver", { x: right, y: FOOTER_Y, color: MUTED_COLOR, align: "right" });
+  drawText(ctx, "Z: avanzar  <- ->: página", {
+    x: left,
+    y: FOOTER_Y,
+    color: MUTED_COLOR,
+  });
+  drawText(ctx, "X o Esc: volver", {
+    x: right,
+    y: FOOTER_Y + LINE_H,
+    color: MUTED_COLOR,
+    align: "right",
+  });
 }

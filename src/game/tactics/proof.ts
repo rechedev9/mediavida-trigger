@@ -25,7 +25,7 @@ export async function citeProof(api: ScriptApi): Promise<boolean> {
     "¡Ese registro no demuestra nada! Cualquiera pudo copiar un mensaje mío.",
   );
 
-  const choice = await api.choose({
+  const prompt = {
     who: "gran-troll",
     text: "¿Cómo desmontas la contradicción?",
     choices: [
@@ -34,7 +34,10 @@ export async function citeProof(api: ScriptApi): Promise<boolean> {
       "Dejarlo estar y luchar",
     ],
     preselect: 2,
-  });
+    cancel: "ignore" as const,
+    guard: true,
+  };
+  const choice = await api.choose(prompt);
   if (choice !== 0) {
     await api.say(
       "gran-troll@alegria",

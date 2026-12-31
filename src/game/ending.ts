@@ -1,6 +1,6 @@
 import { playMusic } from "../audio/audio";
 import { memberName, PARTY } from "../data/party";
-import { epilogue } from "../data/timeline";
+import { endingReactions, epilogue } from "../data/timeline";
 import { drawText, measureText } from "../engine/gfx";
 import { wasPressed } from "../engine/input";
 import type { Scene } from "../engine/scene";
@@ -16,10 +16,15 @@ export type PlacedLine = { text: string; color: string | undefined; y: number; f
 
 export function creditLines(state: GameState): CreditLine[] {
   const [title, ...lines] = epilogue(state);
+  const echoes = new Set(endingReactions(state));
   return [
     { text: "MEDIAVIDA TRIGGER", color: "#f88820", gap: 24 },
     ...(title ? [{ text: title, color: "#f8c060", gap: 18 }] : []),
-    ...lines.map((text, i) => ({ text, gap: i === 0 ? 12 : 28 })),
+    ...lines.map((text, i) => ({
+      text,
+      gap: i === 0 ? 12 : 28,
+      ...(echoes.has(text) ? { color: "#c8e8a8" } : {}),
+    })),
     { text: "EL GRUPO", color: "#f8c060", gap: 14 },
     ...PARTY.filter((m) => state.members[m.id]).map((m): CreditLine => ({
       text: m.title,

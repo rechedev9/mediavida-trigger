@@ -1,3 +1,5 @@
+import { newLayer } from "./reading";
+
 export interface Scene {
   /** Scenes below a transparent scene keep drawing (dialogue over the field). */
   readonly transparent: boolean;
@@ -55,6 +57,7 @@ export class SceneStack {
     let start = this.entries.length - 1;
     while (start > 0 && this.entries[start]?.scene.transparent) start--;
     for (let i = Math.max(0, start); i < this.entries.length; i++) {
+      newLayer();
       this.entries[i]?.scene.draw(ctx);
     }
   }

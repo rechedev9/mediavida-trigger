@@ -42,10 +42,15 @@ export type GameState = {
 };
 
 const SAVE_KEY = "mediavida-trigger.save.v1";
+export function isDemoMode(): boolean {
+  try {
+    return new URLSearchParams(globalThis.location?.search).get("demo") === "lan";
+  } catch {
+    return false;
+  }
+}
 function saveKey(): string {
-  return new URLSearchParams(globalThis.location?.search).get("demo") === "lan"
-    ? `${SAVE_KEY}.demo`
-    : SAVE_KEY;
+  return isDemoMode() ? `${SAVE_KEY}.demo` : SAVE_KEY;
 }
 const DIRS: readonly Dir[] = ["down", "up", "left", "right"];
 
@@ -138,16 +143,9 @@ function parseMember(id: string, v: unknown): MemberState | null {
   };
 }
 
-/** Returns null for anything that is not a valid save, so a corrupt slot never crashes the title screen. */
-export function parseSave(text: string): GameState | null {
-  let data: unknown;
-  try {
-    data = JSON.parse(text);
-  } catch {
-    return null;
-  }
-  if (!isRecord(data) || data.version !== 1 || !isRecord(data.state)) return null;
-  const s = data.state;
+function parseState(value: unknown): GameState | null {
+  if (!isRecord(value)) return null;
+  const s = value;
   const base = newGame();
   const members: Record<string, MemberState> = {};
   if (isRecord(s.members)) {
@@ -185,20 +183,73 @@ export function parseSave(text: string): GameState | null {
   };
 }
 
+export type SaveRecord = {
+  state: GameState;
+  savedAt: number | null;
+  backup: GameState | null;
+};
+
+function parseSaveRecord(text: string, readBackup = true): SaveRecord | null {
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (!isRecord(data) || data.version !== 1) return null;
+  const backup =
+    readBackup && typeof data.backup === "string"
+      ? (parseSaveRecord(data.backup, false)?.state ?? null)
+      : null;
+  const current = parseState(data.state);
+  const state = current ?? backup;
+  if (!state) return null;
+  const savedAt =
+    current && typeof data.savedAt === "number" && Number.isFinite(new Date(data.savedAt).getTime())
+      ? data.savedAt
+      : null;
+  return { state, savedAt, backup };
+}
+
+/** Returns null for anything that is not a valid save, so a corrupt slot never crashes the title screen. */
+export function parseSave(text: string): GameState | null {
+  return parseSaveRecord(text)?.state ?? null;
+}
+
 export function saveGame(s: GameState): boolean {
   try {
-    localStorage.setItem(saveKey(), serialize(s));
+    const key = saveKey();
+    const previous = localStorage.getItem(key);
+    const backup = previous ? parseSave(previous) : null;
+    // Keep the previous state inside the same slot so the storage layout stays unchanged.
+    const text = backup
+      ? JSON.stringify({
+          version: 1,
+          state: s,
+          savedAt: Date.now(),
+          backup: serialize(backup),
+        })
+      : JSON.stringify({ version: 1, state: s, savedAt: Date.now() });
+    localStorage.setItem(key, text);
     return true;
   } catch {
     return false;
   }
 }
 
-export function loadGame(): GameState | null {
+export function loadSaveRecord(): SaveRecord | null {
   try {
     const text = localStorage.getItem(saveKey());
-    return text ? parseSave(text) : null;
+    return text ? parseSaveRecord(text) : null;
   } catch {
     return null;
   }
+}
+
+export function loadGame(): GameState | null {
+  return loadSaveRecord()?.state ?? null;
+}
+
+export function loadBackup(): GameState | null {
+  return loadSaveRecord()?.backup ?? null;
 }

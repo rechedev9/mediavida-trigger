@@ -4,6 +4,9 @@ import { game } from "../src/game/game";
 import type { Encounter } from "../src/game/script-api";
 import { newGame, type GameState } from "../src/game/state";
 import { TacticalScene } from "../src/game/tactics/scene";
+import { mapDef } from "../src/data/maps";
+import { demoState } from "../src/game/tactics/demo";
+import { prepareBattle } from "../src/game/tactics/encounter";
 import type { Board, Match, Unit } from "../src/game/tactics/types";
 
 type KeyHandler = (e: { code: string; repeat: boolean; preventDefault(): void }) => void;
@@ -124,6 +127,98 @@ function makeScene(): TacticalScene {
   return new TacticalScene(makeMatch(), encounter, () => {});
 }
 
+function trollScene() {
+  const saved = Object.getOwnPropertyDescriptor(globalThis, "location");
+  try {
+    Object.defineProperty(globalThis, "location", {
+      configurable: true,
+      value: { search: "?demo=lan&tactics=1" },
+    });
+    const state = demoState(),
+      map = mapDef("lan"),
+      boss = map.spawns.find((s) => s.id === "boss");
+    if (!state || !boss) throw new Error("Falta la demo");
+    game.state = state;
+    state.settings.reducedMotion = true;
+    const match = prepareBattle(state, map, boss.encounter, boss);
+    if (!match) throw new Error("No se pudo preparar la LAN");
+    return new TacticalScene(match, boss.encounter, () => {});
+  } finally {
+    if (saved) Object.defineProperty(globalThis, "location", saved);
+    else Reflect.deleteProperty(globalThis, "location");
+  }
+}
+
+test("LAN: consultar técnicas futuras no consume turno ni registra acciones", () => {
+  const b = trollScene();
+  const original = snapshot(b);
+  for (const key of ["ArrowDown", "KeyZ", "ArrowUp", "KeyZ"]) tap(b, key);
+  expect(b["options"].every((o) => o.future)).toBe(true);
+  tap(b, "KeyX");
+  expect(b["options"][b["index"]]?.label).toStartWith("Otras técnicas");
+  expect(snapshot(b)).toEqual(original);
+});
+
+test("LAN: la posición sugerida se puede cancelar y mover no dispara el ataque", () => {
+  const b = trollScene();
+  const target = b.match.units.find((v) => v.id === "gran-troll");
+  const hp = target?.hp;
+  const original = snapshot(b);
+  tap(b, "ArrowDown");
+  tap(b, "KeyZ");
+  expect(b["options"][0]?.label).toStartWith("Rayo Quote");
+  expect(b["options"].length).toBeLessThan(8);
+  tap(b, "KeyZ");
+  expect(b["panel"]).toBe("move");
+  tap(b, "ShiftLeft");
+  tap(b, "ArrowLeft");
+  expect(b["page"]).toBe(2);
+  tap(b, "KeyX");
+  expect(b["panel"]).toBe("move");
+  tap(b, "KeyX");
+  expect(b["panel"]).toBe("orders");
+  expect(snapshot(b)).toEqual(original);
+  tap(b, "KeyZ");
+  tap(b, "KeyZ");
+  b.update(1);
+  expect(b["panel"]).toBe("orders");
+  expect(b["options"][b["index"]]?.disabled).not.toBe(true);
+  expect(target?.hp).toBe(hp);
+  tap(b, "KeyZ");
+  expect(target?.hp).toBe(372);
+  expect(b["options"][b["index"]]?.label).toBe("Fin de turno");
+});
+
+test("LAN: la reserva adelanta el combo y la corriente anticipa el daño por aliado", () => {
+  const b = trollScene();
+  const select = (scene: TacticalScene, label: string) => {
+    for (let i = 0; i < scene["options"].length; i++) {
+      if (scene["options"][scene["index"]]?.label === label) {
+        tap(scene, "KeyZ");
+        return;
+      }
+      tap(scene, "ArrowDown");
+    }
+    throw new Error(`Orden ausente: ${label}`);
+  };
+  select(b, "Cooperar");
+  select(b, "Reservar");
+  b.update(1);
+  select(b, "Fin de turno");
+  select(b, "Atacar / técnicas");
+  expect(b["options"][0]?.label).toStartWith("Tormenta de Quotes");
+  tap(b, "KeyZ");
+  expect(b.match.units.find((u) => u.id === "gran-troll")?.hp).toBe(294);
+  const c = trollScene();
+  for (const key of ["KeyZ", "ArrowRight", "ArrowUp", "KeyZ"]) tap(c, key);
+  c.update(1);
+  select(c, "Entorno");
+  const preview = c["options"][0]?.hint.split("\n")[1];
+  expect(preview).toBe("Novato -22  STILES -22  Tute -44");
+  select(c, "Cortar corriente");
+  expect(c["options"][c["index"]]?.hint).toBe(preview);
+});
+
 function snapshot(scene: TacticalScene): string {
   return JSON.stringify({ match: scene.match, state: game.state });
 }
@@ -179,8 +274,9 @@ test("T4: confirmar abre el menú sin mutar y cancelar deja volver a elegir", ()
   expect(snapshot(scene)).toBe(before);
 
   // Tras cancelar se puede volver a abrir la misma orden.
+  expect(scene["options"][scene["index"]]?.label).toBe("Atacar / técnicas");
   tap(scene, "KeyZ");
-  expect(scene["panel"]).toBe("move");
+  expect(scene["panel"]).toBe("orders");
   expect(snapshot(scene)).toBe(before);
 });
 

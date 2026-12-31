@@ -51,8 +51,11 @@ export interface ScriptApi {
     who: string | null;
     text: string;
     choices: string[];
-    /** Option focused when the selector opens; cancel still returns the last option. */
+    /** Option focused when the selector opens. */
     preselect?: number;
+    /** Only explicit safe exits can resolve a cancelled choice. */
+    cancel?: "last" | "ignore" | number;
+    guard?: boolean;
     /** Portrait expression; `who` may also carry an `@expresion` suffix. */
     expression?: FaceExpression;
   }): Promise<number>;

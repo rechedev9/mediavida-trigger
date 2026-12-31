@@ -19,12 +19,15 @@ export async function trial(api: ScriptApi): Promise<boolean> {
     "aldeano@preocupacion",
     "Con estas papeletas a la vista, nadie cree que el Banhammer vote en nombre del pueblo. Si se lo pedimos, la comunidad le retirará su apoyo.",
   );
-  const choice = await api.choose({
+  const prompt = {
     who: "aldeano",
     text: "¿Le retiramos el apoyo al Banhammer?",
     choices: ["Retirar el apoyo al Banhammer", "Resolverlo en combate"],
     preselect: 1,
-  });
+    cancel: "ignore" as const,
+    guard: true,
+  };
+  const choice = await api.choose(prompt);
   if (choice !== 0) return false;
 
   await api.say(

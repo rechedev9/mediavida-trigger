@@ -236,6 +236,31 @@ function individualOffensive(t: TechDef | null, combo: boolean): boolean {
   return t.kind === "physical" || t.kind === "magic";
 }
 
+function preview(m: Match, u: Unit, entry: Entry, targets: Unit[], ready: boolean) {
+  const { t, combo, unlockLevel } = entry;
+  const future =
+    u.level < unlockLevel ||
+    (combo &&
+      t !== null &&
+      t.users.some(
+        (id) => !m.units.some((v) => v.side === "party" && v.id === id && v.level >= t.minLevel),
+      ));
+  const offensive = !t || t.target === "enemy" || t.target === "enemies";
+  if (!ready || !offensive) return { combo, future };
+  return {
+    combo,
+    future,
+    from: (cell: Pick<Unit, "x" | "y">) => {
+      const origin = { ...u, x: cell.x, y: cell.y };
+      return targets.some(
+        (target) =>
+          inRange(m.board, origin, target, reachFor(m, origin, t, target)) &&
+          !(isRanged(t) && obscured(m, origin, target)),
+      );
+    },
+  };
+}
+
 function singleOrder(m: Match, u: Unit, t: TechDef | null, entry: Entry, target: Unit): Order {
   const partners = partnersFor(m, u, t);
   const amount = amountFor(m, u, t, target, partners);
@@ -261,7 +286,9 @@ function singleOrder(m: Match, u: Unit, t: TechDef | null, entry: Entry, target:
       }
     }
   }
-  if (!rangeOk) reasons.push(`Fuera de alcance (${reach} casillas).`);
+  const info = preview(m, u, entry, [target], reasons.length === 0);
+  if (!rangeOk)
+    reasons.push(`Fuera de alcance (${reach} ${reach === 1 ? "casilla" : "casillas"}).`);
   if (smoked) reasons.push("El humo bloquea los ataques a distancia.");
 
   const disabled = reasons.length > 0;
@@ -276,6 +303,7 @@ function singleOrder(m: Match, u: Unit, t: TechDef | null, entry: Entry, target:
   if (extra) hintParts.push(extra);
 
   return {
+    ...info,
     label,
     hint: hintParts.join(" "),
     ...(disabled ? { disabled: true } : {}),
@@ -339,6 +367,13 @@ function areaOrder(m: Match, u: Unit, t: TechDef | null, entry: Entry): Order {
       reasons.push(`PM insuficientes (${t.mp} PM).`);
     }
   }
+  const info = preview(
+    m,
+    u,
+    entry,
+    evaluated.map((x) => x.target),
+    reasons.length === 0,
+  );
   if (affected.length === 0) {
     reasons.push(
       blockedBySmoke ? "El humo bloquea los ataques a distancia." : "Sin objetivos en alcance.",
@@ -358,6 +393,7 @@ function areaOrder(m: Match, u: Unit, t: TechDef | null, entry: Entry): Order {
   if (forecasts) hintParts.push(forecasts);
 
   return {
+    ...info,
     label,
     hint: hintParts.join(" "),
     ...(disabled ? { disabled: true } : {}),

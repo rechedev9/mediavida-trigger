@@ -116,7 +116,13 @@ export class ListMenu {
       const disabled = it.enabled === false;
       const active = focused && i === this.index && !disabled;
       const color = disabled ? DISABLED_COLOR : active ? accent : TEXT_COLOR;
-      drawText(ctx, it.label, { x, y, color });
+      const selected = focused && i === this.index ? "Selección: " : "";
+      drawText(ctx, it.label, {
+        x,
+        y,
+        color,
+        spoken: `${selected}${it.label}${disabled ? ", no disponible" : ""}`,
+      });
       if (it.right) drawText(ctx, it.right, { x: x + colW - 8, y, color, align: "right" });
       // The marker ends one pixel before the cell edge, clear of the label, value and cursor.
       if (disabled) {

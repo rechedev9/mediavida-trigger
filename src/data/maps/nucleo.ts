@@ -1,5 +1,6 @@
 import type { MapDef } from "../map-types";
-import { terminal, timeline } from "../timeline";
+import { tacticalCampaign } from "../../game/tactics/campaign";
+import { endingReactions, terminal, timeline } from "../timeline";
 import { open, solid } from "./legend";
 
 export const nucleo: MapDef = {
@@ -76,6 +77,8 @@ export const nucleo: MapDef = {
         );
         await api.say("novato", "...");
         await api.say("stiles@alegria", "Eso, novato. Ya tienes tu primer post.");
+        if (tacticalCampaign())
+          for (const line of endingReactions(api.state)) await api.say(null, line);
         await api.fadeOut(2);
         await api.ending();
       },

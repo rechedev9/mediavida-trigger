@@ -5,6 +5,8 @@ import { techDef } from "../data/techs";
 import { timeline } from "../data/timeline";
 import { ELEMENT_NAMES, STAT_NAMES, type Stats, type TechDef } from "../data/types";
 import {
+  currentWindowTheme,
+  drawBar,
   drawText,
   drawWindow,
   LINE_H,
@@ -14,18 +16,32 @@ import {
 } from "../engine/gfx";
 import { wasPressed, wasRepeated } from "../engine/input";
 import type { Scene } from "../engine/scene";
-import { healAmount, maxHp, maxMp, memberStats, xpToNext } from "./combat";
+import { healAmount, maxHp, maxMp, MAX_LEVEL, memberStats, xpToNext } from "./combat";
 import { game } from "./game";
 import { drawFace } from "./sprites";
 import { addItem } from "./inventory";
-import type { GameState, MemberState } from "./state";
+import { loadGame, type GameState, type MemberState } from "./state";
+import {
+  isDemoMode,
+  keyLegend,
+  MAIN_LABELS,
+  MAIN_TITLE_INDEX,
+  type MenuMode,
+  optionHelp,
+  optionRows,
+  partyInfoLines,
+  titleExitBody,
+  zoneBanner,
+} from "./menu-info";
 import { drawCursor, ListMenu } from "./ui";
 
-type Mode = "main" | "items" | "who" | "techs" | "status" | "order" | "options";
+type Mode = MenuMode;
 type WhoFor = "item" | "techs" | "status" | "tech-use";
 
-const MAIN = ["Objetos", "Técnicas", "Estado", "Formación", "Opciones", "Cerrar"];
+const MAIN = MAIN_LABELS;
 const OPTION_COUNT = 5;
+export const EXIT_DIALOG_RECT = { x: 92, y: 44, w: 160, h: 124 } as const;
+export const STATUS_RECT = { x: 4, y: 157, w: 84, h: 67 } as const;
 
 export function currentObjective(state: GameState): string | null {
   const f = state.flags;
@@ -81,7 +97,7 @@ export class MenuScene implements Scene {
   private mode: Mode = "main";
   private main = new ListMenu(
     MAIN.map((label) => ({ label })),
-    { rows: 6 },
+    { rows: MAIN.length },
   );
   private list = new ListMenu([], { rows: 9 });
   private who = 0;
@@ -95,6 +111,11 @@ export class MenuScene implements Scene {
   private option = 0;
   private t = 0;
   private message = "";
+  private exitMenu = new ListMenu([{ label: "Seguir jugando" }, { label: "Salir al título" }], {
+    rows: 2,
+  });
+  private hasSaveOnExit = false;
+  private leaving = false;
 
   private get members(): MemberState[] {
     const s = game.state;
@@ -103,13 +124,15 @@ export class MenuScene implements Scene {
 
   update(dt: number): void {
     this.t += dt;
+    if (this.leaving) return;
     if (this.mode === "main") this.updateMain(dt);
     else if (this.mode === "items") this.updateItems(dt);
     else if (this.mode === "techs") this.updateTechs(dt);
     else if (this.mode === "who") this.updateWho();
     else if (this.mode === "status") this.updateStatus();
     else if (this.mode === "order") this.updateOrder();
-    else this.updateOptions();
+    else if (this.mode === "options") this.updateOptions();
+    else this.updateTitleConfirm(dt);
   }
 
   private updateMain(dt: number): void {
@@ -134,6 +157,38 @@ export class MenuScene implements Scene {
       this.option = 0;
     }
     if (i === 5) game.stack.finish(this);
+    if (i === MAIN_TITLE_INDEX) this.openExitConfirm();
+  }
+
+  private updateTitleConfirm(dt: number): void {
+    if (wasPressed("menu")) {
+      playSfx("cancel");
+      this.mode = "main";
+      return;
+    }
+    const r = this.exitMenu.update(dt);
+    if (r === "cancel") {
+      this.mode = "main";
+      return;
+    }
+    if (r !== "confirm") return;
+    if (this.exitMenu.index === 0) {
+      this.mode = "main";
+      return;
+    }
+    // Finish the pause run first so FieldScene resumes its await cleanly, then hand off to title.
+    // Nothing is written to localStorage: the last save stays untouched.
+    this.leaving = true;
+    game.stack.finish(this);
+    game.hooks.title();
+  }
+
+  private openExitConfirm(): void {
+    this.mode = "titleConfirm";
+    this.hasSaveOnExit = loadGame() !== null;
+    this.exitMenu = new ListMenu([{ label: "Seguir jugando" }, { label: "Salir al título" }], {
+      rows: 2,
+    });
   }
 
   private openItems(): void {
@@ -338,13 +393,16 @@ export class MenuScene implements Scene {
     if (wasRepeated("down")) this.option = (this.option + 1) % OPTION_COUNT;
     if (wasRepeated("up")) this.option = (this.option + OPTION_COUNT - 1) % OPTION_COUNT;
     if (prev !== this.option) playSfx("cursor");
-    const d =
-      (wasRepeated("right") ? 1 : 0) -
-      (wasRepeated("left") ? 1 : 0) +
-      (wasPressed("confirm") ? 1 : 0);
+    const left = wasRepeated("left");
+    const right = wasRepeated("right");
+    const confirm = wasPressed("confirm");
+    const d = (right ? 1 : 0) - (left ? 1 : 0) + (confirm ? 1 : 0);
     if (d !== 0) {
       playSfx("cursor");
-      if (this.option === 0) st.battleMode = st.battleMode === "wait" ? "active" : "wait";
+      if (this.option === 0) {
+        if (confirm) st.battleMode = st.battleMode === "wait" ? "active" : "wait";
+        else st.battleMode = right ? "active" : "wait";
+      }
       if (this.option === 1) {
         st.windowTheme = (st.windowTheme + d + WINDOW_THEMES.length) % WINDOW_THEMES.length;
         setWindowTheme(st.windowTheme);
@@ -365,12 +423,8 @@ export class MenuScene implements Scene {
   draw(ctx: CanvasRenderingContext2D): void {
     ctx.fillStyle = "#100810";
     ctx.fillRect(0, 0, 256, 224);
-    this.main.draw(ctx, { x: 4, y: 4, w: 84, h: 84 }, this.mode === "main");
-    drawWindow(ctx, { x: 4, y: 160, w: 84, h: 60 });
-    drawText(ctx, "Karma", { x: 12, y: 166, color: "#a8a0b8" });
-    drawText(ctx, String(game.state.karma), { x: 80, y: 178, align: "right" });
-    drawText(ctx, "Tiempo", { x: 12, y: 192, color: "#a8a0b8" });
-    drawText(ctx, formatTime(game.state.playtime), { x: 80, y: 204, align: "right" });
+    this.main.draw(ctx, { x: 4, y: 4, w: 84, h: 96 }, this.mode === "main");
+    this.drawBottomPanel(ctx);
     if (this.mode === "items") this.drawItems(ctx);
     else if (this.mode === "techs") this.drawTechs(ctx);
     else if (this.mode === "who" && (this.whoFor === "item" || this.whoFor === "tech-use"))
@@ -380,8 +434,32 @@ export class MenuScene implements Scene {
     else this.drawParty(ctx);
     if (this.mode === "who" && (this.whoFor === "item" || this.whoFor === "tech-use"))
       this.drawPartyPicker(ctx);
-    const note = this.mode === "main" ? currentObjective(game.state) : this.message;
+    if (this.mode === "titleConfirm") this.drawTitleConfirm(ctx);
+    const note =
+      this.mode === "main"
+        ? (currentObjective(game.state) ?? "Explora y habla con la gente.")
+        : this.message;
     if (note) this.drawNote(ctx, note);
+  }
+
+  private drawBottomPanel(ctx: CanvasRenderingContext2D): void {
+    const r = STATUS_RECT;
+    drawWindow(ctx, r);
+    const x = r.x + 4;
+    const right = r.x + r.w - 6;
+    const demo = isDemoMode();
+    drawText(ctx, "Karma", { x, y: 160, color: "#a8a0b8" });
+    drawText(ctx, String(game.state.karma), { x: right, y: 160, align: "right" });
+    drawText(ctx, "Tiempo", { x, y: 172, color: "#a8a0b8" });
+    drawText(ctx, formatTime(game.state.playtime), { x: right, y: 172, align: "right" });
+    drawText(ctx, zoneBanner(game.state.map, demo), {
+      x,
+      y: 184,
+      color: demo ? "#f8c060" : "#a8a0b8",
+    });
+    const legend = keyLegend(this.mode);
+    drawText(ctx, legend[0], { x, y: 196, color: "#a8a0b8" });
+    drawText(ctx, legend[1], { x, y: 208, color: "#a8a0b8" });
   }
 
   private drawParty(ctx: CanvasRenderingContext2D): void {
@@ -408,13 +486,54 @@ export class MenuScene implements Scene {
       if (picking && i === this.who) drawCursor(ctx, { x: 104, y: y + 7, t: this.t });
     });
     if (this.mode === "order") this.drawNote(ctx, "Luchan los 3 primeros.");
+    if (this.mode === "main" && this.members.length <= 5) this.drawPartyInfo(ctx);
+  }
+
+  private drawPartyInfo(ctx: CanvasRenderingContext2D): void {
+    const demo = isDemoMode();
+    const lines = partyInfoLines(game.state, demo);
+    const top = 13 + this.members.length * 28;
+    ctx.fillStyle = "#585068";
+    ctx.fillRect(100, top + 2, 144, 1);
+    lines.forEach((line, i) => {
+      const accent = i === lines.length - 1 || (i === 1 && demo);
+      drawText(ctx, line, { x: 100, y: top + 8 + i * 12, color: accent ? "#f8c060" : "#a8a0b8" });
+    });
+  }
+
+  private drawTitleConfirm(ctx: CanvasRenderingContext2D): void {
+    const r = EXIT_DIALOG_RECT;
+    drawWindow(ctx, r);
+    const x = r.x + 8;
+    const width = r.w - 16;
+    drawText(ctx, "¿Salir al título?", { x, y: r.y + 8, color: "#f8c060" });
+    const body = wrapText(
+      titleExitBody({ demo: isDemoMode(), hasSave: this.hasSaveOnExit }),
+      width,
+    ).slice(0, 4);
+    body.forEach((line, i) => drawText(ctx, line, { x, y: r.y + 24 + i * 12 }));
+    ctx.fillStyle = "#000000";
+    ctx.fillRect(x, r.y + 74, width, 1);
+    const accent = currentWindowTheme().tint;
+    const choices = ["Seguir jugando", "Salir al título"];
+    choices.forEach((label, i) => {
+      const y = r.y + 82 + i * 14;
+      const active = i === this.exitMenu.index;
+      drawText(ctx, label, {
+        x: x + 20,
+        y,
+        color: active ? accent : "#f8f8f8",
+        spoken: active ? `Selección: ${label}` : label,
+      });
+      if (active) drawCursor(ctx, { x: x + 20, y, t: this.t });
+    });
   }
 
   private drawNote(ctx: CanvasRenderingContext2D, text: string): void {
-    drawWindow(ctx, { x: 4, y: 92, w: 84, h: 64 });
+    drawWindow(ctx, { x: 4, y: 100, w: 84, h: 56 });
     wrapText(text, 68)
       .slice(0, 4)
-      .forEach((line, i) => drawText(ctx, line, { x: 12, y: 98 + i * LINE_H }));
+      .forEach((line, i) => drawText(ctx, line, { x: 12, y: 104 + i * LINE_H }));
   }
 
   private drawTargetContext(ctx: CanvasRenderingContext2D): void {
@@ -502,7 +621,7 @@ export class MenuScene implements Scene {
       ["Nivel", String(m.level)],
       ["PV", `${m.hp}/${maxHp(def, m.level)}`],
       ["PM", `${m.mp}/${maxMp(def, m.level)}`],
-      ["XP sig.", String(xpToNext(m.level) - m.xp)],
+      ["XP", m.level >= MAX_LEVEL ? "MÁX" : `${m.xp}/${xpToNext(m.level)}`],
     ];
     const keys: (keyof Stats)[] = [
       "fuerza",
@@ -519,33 +638,27 @@ export class MenuScene implements Scene {
       drawText(ctx, label, { x: 102, y, color: "#a8a0b8" });
       drawText(ctx, value, { x: 242, y, align: "right" });
     });
+    const ratio = m.level >= MAX_LEVEL ? 1 : m.xp / xpToNext(m.level);
+    drawBar(ctx, { x: 102, y: 207, w: 140, value: ratio, color: "#f8c060" });
   }
 
   private drawOptions(ctx: CanvasRenderingContext2D): void {
     const st = game.state.settings;
     drawWindow(ctx, { x: 92, y: 4, w: 160, h: 96 });
-    const theme = WINDOW_THEMES[st.windowTheme]?.name ?? "";
-    const rows: [string, string][] = [
-      ["Combate", st.battleMode === "wait" ? "Espera" : "Activo"],
-      ["Ventana", theme],
-      ["Música", `${Math.round(st.music * 10)}`],
-      ["Efectos", `${Math.round(st.sfx * 10)}`],
-      ["Movimiento", st.reducedMotion ? "Reducido" : "Normal"],
-    ];
-    rows.forEach(([label, value], i) => {
+    optionRows(st).forEach(({ label, value }, i) => {
       const y = 12 + i * 16;
-      drawText(ctx, label, { x: 112, y });
+      drawText(ctx, label, {
+        x: 112,
+        y,
+        spoken: i === this.option ? `Selección: ${label}` : label,
+      });
       drawText(ctx, value, { x: 244, y, align: "right", color: "#f8c060" });
       if (i === this.option) drawCursor(ctx, { x: 112, y, t: this.t });
     });
     drawWindow(ctx, { x: 92, y: 100, w: 160, h: 56 });
-    const help =
-      this.option === 4
-        ? ["Sin sacudidas", "ni destellos fuertes."]
-        : st.battleMode === "wait"
-          ? ["El tiempo se para", "mientras eliges."]
-          : ["El tiempo no se para", "nunca."];
-    help.forEach((line, i) => drawText(ctx, line, { x: 100, y: 108 + i * 12 }));
+    wrapText(optionHelp(this.option, st), 144)
+      .slice(0, 3)
+      .forEach((line, i) => drawText(ctx, line, { x: 100, y: 108 + i * 12 }));
   }
 }
 

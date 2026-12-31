@@ -8,8 +8,9 @@ import { attacks } from "./actions";
 import { drawUnits } from "./actors";
 import { finishTurn } from "./budget";
 import { drawPath, moveCursor } from "./cursor";
-import { enemyTurn, expectedHit, plan } from "./enemies";
-import { drawHelp } from "./help";
+import { enemyTurn, plan } from "./enemies";
+import { drawHelp, HELP_PAGES } from "./help";
+import { attackPlan, deviceHint, exposure, partyRisk } from "./guidance";
 import { drawHistory, record } from "./history";
 import { startRound } from "./initiative";
 import { outcome } from "./outcome";
@@ -26,6 +27,7 @@ import { delay } from "./delay";
 import { amplify, REPLIES_FLAG } from "./audience";
 import { drawShelter } from "./shelter";
 import { announce, invert } from "./inversion";
+import { pactReduction } from "./memory";
 import { trigger } from "./trap";
 import { closed } from "./tension";
 import { react } from "./reactions";
@@ -46,7 +48,7 @@ function line(ctx: CanvasRenderingContext2D, s: string, y: number, color?: strin
     while (text && measureText(`${text}…`) > 240) text = text.slice(0, -1);
     text = `${text}…`;
   }
-  drawText(ctx, text, { x: 8, y, color: color ?? "#fff" });
+  drawText(ctx, text, { x: 8, y, color: color ?? "#fff", spoken: s });
 }
 
 export class TacticalScene implements Scene {
@@ -56,6 +58,16 @@ export class TacticalScene implements Scene {
   private readonly encounter: Encounter;
   private readonly backdrop: (ctx: CanvasRenderingContext2D) => void;
   private panel: Panel = "menu";
+  private parentIndex = 0;
+  private helpFrom: Panel = "menu";
+  private routes: Cell[][] = [];
+  private plan: ReturnType<typeof attackPlan> = {
+    destinations: new Map(),
+    current: [],
+    future: [],
+  };
+  private approach: Order | null = null;
+  private catalogue = false;
   private index = 0;
   private page = 0;
   private details = false;
@@ -96,7 +108,11 @@ export class TacticalScene implements Scene {
       m.flags[REPLIES_FLAG] ??= m.units.filter((v) => v.side === "party" && v.hp > 0).length;
       amplify(m);
     }
-    if (m.units.some((v) => v.id === "lagvos")) announce(m);
+    if (m.units.some((v) => v.id === "lagvos")) {
+      announce(m);
+      const saved = pactReduction(m);
+      if (saved) record(m, `Tus pactos reducen el primer recuerdo en ${saved} de daño.`);
+    }
     record(m, `Ronda ${m.round}`);
     this.menu();
   }
@@ -105,6 +121,9 @@ export class TacticalScene implements Scene {
   }
   private menu() {
     this.index = 0;
+    this.parentIndex = 0;
+    this.approach = null;
+    this.catalogue = false;
     this.panel = "menu";
     this.note = "";
     this.options = [];
@@ -118,6 +137,7 @@ export class TacticalScene implements Scene {
           label,
           hint,
           apply: () => {
+            this.parentIndex = this.index;
             this.options = entries;
             this.panel = "orders";
             this.index = 0;
@@ -125,21 +145,50 @@ export class TacticalScene implements Scene {
           },
         });
     };
+    this.routes = paths(m, u);
+    this.plan = attackPlan(m, u, attacks(m, u), this.routes);
     if (u.steps > 0)
       this.options.push({
         label: "Mover",
-        hint: `Z: elegir   C: historial   Shift: ayuda`,
+        hint:
+          this.encounter.boss && this.encounter.canRun !== true
+            ? "Z: mover  Arriba: fin  C: log  Shift: ayuda"
+            : "Z: mover  C: historial  Shift: ayuda",
         apply: () => {
           this.cursor = { x: u.x, y: u.y };
           this.panel = "move";
           return true;
         },
       });
-    if (u.action) group("Atacar / técnicas", "Elige técnica y objetivo.", attacks(m, u));
+    if (u.action) {
+      const { current, destinations, future } = this.plan;
+      const ready = current.find((o) => !o.disabled);
+      const hint = ready?.combo
+        ? `Combo: ${ready.label.split(" > ")[0]}`
+        : ready
+          ? "Elige técnica y objetivo."
+          : destinations.size
+            ? "Z: ver ataques tras moverte"
+            : "Sin blancos. Prueba Cooperar.";
+      const choices = current.slice();
+      if (future.length)
+        choices.push({
+          label: `Otras técnicas (${future.length})`,
+          submenu: true,
+          hint: "Z: consultar niveles y compañeros",
+          apply: () => {
+            this.catalogue = true;
+            this.options = future;
+            this.index = 0;
+            return true;
+          },
+        });
+      group("Atacar / técnicas", hint, choices);
+    }
     extraOrders(m, u, this.items, group);
     this.options.push({
       label: "Fin de turno",
-      hint: "Cede el turno al siguiente.",
+      hint: partyRisk(m),
       apply: () => {
         finishTurn(m);
         this.menu();
@@ -157,6 +206,22 @@ export class TacticalScene implements Scene {
           },
         },
       ]);
+  }
+  private returnToGroup(index: number) {
+    this.menu();
+    this.index = Math.min(index, Math.max(0, this.options.length - 1));
+  }
+  private reopenAttacks(order?: Order) {
+    const idx = this.options.findIndex((o) => o.label === "Atacar / técnicas");
+    if (idx < 0) return;
+    this.index = idx;
+    this.options[idx]?.apply();
+    this.index = order
+      ? Math.max(
+          0,
+          this.options.findIndex((o) => o.label.split(" · ")[0] === order.label.split(" · ")[0]),
+        )
+      : this.options.length - 1;
   }
   private finish(result: string) {
     if (result !== "lose") game.state.items = this.items;
@@ -210,7 +275,9 @@ export class TacticalScene implements Scene {
       if (this.walk.update(dt)) {
         this.walk = null;
         trigger(m);
+        const order = this.approach;
         this.menu();
+        if (order && this.actor?.hp) this.reopenAttacks(order);
       }
       return;
     }
@@ -252,8 +319,19 @@ export class TacticalScene implements Scene {
       return;
     }
     if (this.panel === "help" || this.panel === "history") {
-      if (wasPressed("cancel") || wasPressed("menu")) this.menu();
-      else if (wasPressed("confirm") && (this.panel === "history" || ++this.page >= 3)) this.menu();
+      if (
+        wasPressed("cancel") ||
+        wasPressed("menu") ||
+        wasPressed("run") ||
+        (wasPressed("confirm") && (this.panel === "history" || ++this.page >= HELP_PAGES))
+      ) {
+        this.panel = this.helpFrom;
+        this.page = 0;
+      } else if (this.panel === "help") {
+        if (wasRepeated("right") || wasRepeated("down")) this.page = (this.page + 1) % HELP_PAGES;
+        if (wasRepeated("left") || wasRepeated("up"))
+          this.page = (this.page + HELP_PAGES - 1) % HELP_PAGES;
+      }
       return;
     }
     if (this.details) {
@@ -262,26 +340,34 @@ export class TacticalScene implements Scene {
       if (wasPressed("cancel") || wasPressed("menu") || wasPressed("confirm")) this.details = false;
       return;
     }
+    if (wasPressed("run") || (this.panel === "menu" && wasPressed("menu"))) {
+      this.helpFrom = this.panel;
+      this.page = 0;
+      this.panel = wasPressed("run") ? "help" : "history";
+      return;
+    }
     if (this.panel === "orders" && wasPressed("menu")) {
       this.page = 0;
       this.details = true;
       return;
     }
     if (wasPressed("cancel")) {
+      this.note = "";
       if (this.panel === "confirm") this.panel = "orders";
-      else this.menu();
-      return;
-    }
-    if (this.panel === "menu" && (wasPressed("menu") || wasPressed("run"))) {
-      this.page = 0;
-      this.panel = wasPressed("menu") ? "history" : "help";
+      else if (this.approach) {
+        this.approach = null;
+        this.panel = "orders";
+      } else if (this.catalogue) {
+        this.menu();
+        this.reopenAttacks();
+      } else this.returnToGroup(this.panel === "orders" ? this.parentIndex : 0);
       return;
     }
     if (this.panel === "move") {
       this.cursor = moveCursor(m.board, this.cursor);
       if (wasPressed("confirm")) {
         const path = pathTo(m, u, this.cursor);
-        if (path?.length) {
+        if (path?.length && (!this.approach || this.approach.from?.(this.cursor))) {
           const before = m.units.map((v) => v.hp);
           provoke(m, u, path);
           if (u.hp <= 0) this.animate(before);
@@ -304,8 +390,20 @@ export class TacticalScene implements Scene {
     }
     const o = this.options[this.index];
     if (!o || !wasPressed("confirm")) return;
-    if (this.panel === "menu") {
+    if (this.panel === "menu" || o.submenu) {
       o.apply();
+      return;
+    }
+    const destination = this.plan.destinations.get(o);
+    if (destination) {
+      this.approach = o;
+      this.panel = "move";
+      this.cursor = { ...destination };
+      return;
+    }
+    if (o.future) {
+      this.page = 0;
+      this.details = true;
       return;
     }
     if (this.panel === "orders" && !o.disabled && o.danger?.length) {
@@ -355,9 +453,32 @@ export class TacticalScene implements Scene {
         y: y + 4,
         align: "center",
         color: "#ffdc80",
+        spoken: "",
       });
     }
-    if (u && this.panel === "move" && !this.walk) drawPath(ctx, m, this.cursor, paths(m, u));
+    if (u && this.panel === "move" && !this.walk) {
+      drawPath(ctx, m, this.cursor, this.routes);
+      if (u.action)
+        for (const route of this.routes) {
+          const cell = route.at(-1);
+          if (!cell) continue;
+          const canHit = this.approach
+            ? this.approach.from?.(cell)
+            : this.plan.current.some((order) => order.from?.(cell));
+          const device = !this.approach && deviceHint(m, cell);
+          const x = (cell.x - m.board.left) * 16,
+            y = (cell.y - m.board.top) * 16 + 32;
+          if (canHit) {
+            ctx.fillStyle = "#fdde6e";
+            ctx.fillRect(x + 3, y + 7, 10, 2);
+            ctx.fillRect(x + 7, y + 3, 2, 10);
+          }
+          if (device) {
+            ctx.fillStyle = "#80ffc8";
+            ctx.fillRect(x + 3, y + 12, 10, 2);
+          }
+        }
+    }
     const moving =
       this.walk && u
         ? { key: u.key, position: this.walk.position, anim: this.walk.anim }
@@ -391,42 +512,81 @@ export class TacticalScene implements Scene {
       return;
     }
     const [first, second] = o?.hint.split("\n") ?? [];
-    line(
-      ctx,
-      second && first ? first : `${u.name}  ${u.hp}/${u.maxHp} PV  ${u.mp} PM  ${u.steps} pasos`,
-      182,
-    );
     const move = this.panel === "move";
+    const path = move ? pathTo(m, u, this.cursor) : null;
+    const danger = path ? risks(m, u, path) : [];
+    const end = this.panel === "menu" && o?.label === "Fin de turno";
+    const guided = o && this.plan.destinations.has(o);
+    const actor = `${u.name}  ${u.hp}/${u.maxHp} PV  ${u.mp} PM  ${u.steps} ${u.steps === 1 ? "paso" : "pasos"}`;
+    const readyCombo = o?.combo && !o.disabled;
+    const top =
+      move && path
+        ? `${u.name}  Coste: ${path.length}  Restan: ${u.steps - path.length}/${u.steps}`
+        : end
+          ? `${u.name}${u.reserved ? " · Reserva activa" : ""} · Daño previsto`
+          : guided
+            ? "Fuera de alcance · Puedes moverte"
+            : o?.disabled
+              ? first?.split(". ")[0]
+              : readyCombo
+                ? o?.label.split(" · ")[1]
+                : second && first
+                  ? first
+                  : actor;
+    line(ctx, top ?? actor, 182);
     const position = `${this.index + 1}/${this.options.length}`;
     const label = o?.label.split(" · ")[0] ?? "";
     const selection = `< ${position}  ${label} >`;
-    const details = this.panel === "orders" && measureText(`${selection}  C: detalles`) <= 240;
+    const keys = o?.submenu ? "Z: ver" : o?.disabled ? "C: detalles" : "Z: usar  C: detalles";
+    const details = this.panel === "orders" && measureText(`${selection}  ${keys}`) <= 240;
     line(
       ctx,
-      move ? "Mover   Z: ir   X: volver" : details ? `${selection}  C: detalles` : selection,
+      move
+        ? this.approach
+          ? `${label.split(" > ")[0]} · Z: mover  X: volver`
+          : "Z: ir  X: volver  + ataque  _ entorno"
+        : details
+          ? `${selection}  ${keys}`
+          : selection,
       194,
       "#ffdf89",
     );
-    const path = move ? pathTo(m, u, this.cursor) : null;
-    const danger = path ? risks(m, u, path) : [];
-    let projected = 0;
-    if (move && path) {
-      const target = { ...u, ...this.cursor };
-      for (const intent of m.intents) {
-        const actor = m.units.find((v) => v.key === intent.actor);
-        if (actor && !interrupted(m, actor.key)) projected += expectedHit(m, actor, intent, target);
-      }
-    }
+    const projected = path ? exposure(m, { ...u, ...this.cursor }) : 0;
+    const attack =
+      path && u.action ? this.plan.current.find((a) => a.from?.(this.cursor)) : undefined;
+    const opportunity = this.approach
+      ? ""
+      : (u.action && deviceHint(m, this.cursor)) || attack?.label.split(" > ")[0];
+    const exposed =
+      move && !projected
+        ? m.units.filter((v) => v !== u && v.side === "party" && v.hp > 0 && exposure(m, v) > 0)
+            .length
+        : 0;
+    const status = projected
+      ? `Daño previsto: ${projected}`
+      : exposed
+        ? `A salvo · ${exposed} ${exposed === 1 ? "aliado expuesto" : "aliados expuestos"}`
+        : "Sin daño previsto";
     const hint = danger.length
       ? `Riesgo: ${danger.map((v) => v.name).join(", ")}`
       : move
         ? path
-          ? `Daño previsto: ${projected} antes de reacciones`
+          ? this.approach && !this.approach.from?.(this.cursor)
+            ? "Busca una cruz para atacar"
+            : `${status}${opportunity ? ` · ${opportunity}` : ""}`
           : "Destino fuera de alcance"
-        : (second ?? first ?? "");
+        : guided
+          ? "Z: ver posición   X: volver"
+          : o?.future
+            ? "Z: requisitos   X: volver"
+            : o?.disabled
+              ? "No disponible · C: detalles · X: volver"
+              : (second ?? first ?? "").replace("Aliados: a salvo", "Sin fuego amigo");
     line(
       ctx,
-      this.panel === "confirm" ? `Z: sí X: no  ${warning(m, o?.danger ?? [])}` : this.note || hint,
+      this.panel === "confirm"
+        ? `Z: sí X: no  ${warning(m, o?.danger ?? [])}`
+        : this.note.split("\n")[0] || hint,
       206,
     );
     if (this.panel === "history") drawHistory(ctx, m);

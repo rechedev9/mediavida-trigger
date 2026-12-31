@@ -1,6 +1,8 @@
 import type { ScriptApi } from "../game/script-api";
 import { addItem } from "../game/inventory";
 import type { GameState } from "../game/state";
+import { tacticalCampaign } from "../game/tactics/campaign";
+import { LIE_ADMITTED, LIE_DENIED, LIE_FLAG } from "../game/tactics/lie";
 import type { MapDef } from "./map-types";
 import { futuroLook } from "./maps/futuro";
 import { open, solid } from "./maps/legend";
@@ -316,7 +318,11 @@ export async function terminal(
       choices: ["Rechazar", "Ceder mi cuenta", "Desconectar"],
       preselect: 0,
     });
-    if (answer === 0) return api.say("novato", "Si vuelvo a escribir, será con mis palabras.");
+    if (answer === 0) {
+      // Solo la campaña táctica recuerda el rechazo; la terminal real está en el Núcleo.
+      if (tacticalCampaign() && api.state.map === "nucleo") api.setFlag(OFFER_REFUSED_FLAG);
+      return api.say("novato", "Si vuelvo a escribir, será con mis palabras.");
+    }
     if (answer !== 1) return;
     api.setFlag("eternal");
     await api.say(
@@ -357,7 +363,41 @@ export async function terminal(
   await api.ending();
 }
 
-export function epilogue(s: GameState) {
+export const OFFER_REFUSED_FLAG = "lagvos-offer-refused";
+
+export const AGREEMENT_ECHOES = [
+  { flag: "agreement:lan:boss", text: "El Gran Troll edita: «Fin del hilo»." },
+  { flag: "agreement:mafia:boss", text: "Banhammer devuelve las papeletas al pueblo." },
+  { flag: "agreement:cueva:boss", text: "La IA Suprema cede: «Tasa de error: no cero»." },
+  { flag: "agreement:lan:s3", text: "El Troll del escenario ya no bloquea el hilo." },
+] as const;
+
+export const LIE_ECHOES = {
+  [LIE_ADMITTED]: "Jastro te perdona: admitiste la mentira.",
+  [LIE_DENIED]: "Jastro repasa la lista: tu versión no cuadra.",
+} as const;
+
+export const REFUSAL_ECHO = "A Lagvos: «Escribiré con mis palabras».";
+export const REPAIR_ECHO = "La LAN reparada devolvió la firma de 2005.";
+
+function active(value: number | undefined): boolean {
+  return typeof value === "number" && Number.isFinite(value) && value > 0;
+}
+
+/** Líneas breves de los acuerdos y decisiones que solo existen en la campaña táctica. */
+export function endingReactions(s: GameState): string[] {
+  const lines: string[] = [];
+  const flags = s.flags;
+  for (const echo of AGREEMENT_ECHOES) if (active(flags[echo.flag])) lines.push(echo.text);
+  const lie = flags[LIE_FLAG];
+  if (lie === LIE_ADMITTED || lie === LIE_DENIED) lines.push(LIE_ECHOES[lie]);
+  if (active(flags[OFFER_REFUSED_FLAG]) && timeline(s) === "open" && !active(flags.eternal))
+    lines.push(REFUSAL_ECHO);
+  if (active(flags.repaired)) lines.push(REPAIR_ECHO);
+  return lines;
+}
+
+function baseEpilogue(s: GameState): string[] {
   const route = timeline(s);
   if (route === "open" && s.flags.eternal)
     return ["Lagvos eterno", "Tu firma sigue en cada hilo.", "Nadie recuerda quién la escribió."];
@@ -395,4 +435,14 @@ export function epilogue(s: GameState) {
         "Los hilos se bumpean solos otra vez.",
       ];
   }
+}
+
+export function epilogue(s: GameState) {
+  const base = baseEpilogue(s);
+  // Sin ?tactics=all el ATB y sus finales quedan exactamente como antes.
+  if (!tacticalCampaign()) return base;
+  const echoes = endingReactions(s);
+  if (echoes.length === 0) return base;
+  // Conserva título, primera línea y cierre; las reacciones van justo antes del cierre.
+  return [...base.slice(0, -1), ...echoes, ...base.slice(-1)];
 }

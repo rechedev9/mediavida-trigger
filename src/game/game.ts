@@ -20,6 +20,7 @@ export const game = {
   hooks: {
     title: (): void => {},
     continueGame: (): void => {},
+    retryDemo: (_checkpoint?: GameState): void => {},
   },
 };
 

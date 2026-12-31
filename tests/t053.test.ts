@@ -56,16 +56,17 @@ function fakeApi(answer: (call: ChoiceCall, callIndex: number) => number, hasPro
   return { api, calls, said, state };
 }
 
-test("sin prueba solo ofrece luchar o retirarse y cada opción devuelve su resultado", async () => {
+test("sin prueba permite investigar antes de luchar o retirarse", async () => {
   for (const [index, expected] of [
     [0, "fight"],
     [1, "leave"],
+    [2, "leave"],
   ] as const) {
     const { api, calls, said } = fakeApi(() => index, false);
     expect(await parley(api)).toBe(expected);
     expect(calls).toHaveLength(1);
-    expect(calls[0]?.choices).toEqual(["Luchar ahora", "Retirarse"]);
-    expect(said).toHaveLength(1);
+    expect(calls[0]?.choices).toEqual(["Luchar ahora", "Buscar el registro", "Retirarse"]);
+    expect(said).toHaveLength(index === 1 ? 3 : 2);
     expect(said[0]?.who).toBe("gran-troll");
   }
 });

@@ -24,34 +24,137 @@ const KEYMAP: Record<string, Button> = {
 const ALL: readonly Button[] = ["up", "down", "left", "right", "confirm", "cancel", "menu", "run"];
 const REPEAT_DELAY = 0.3;
 const REPEAT_RATE = 0.08;
+const CONTROL_TAGS = new Set(["BUTTON", "INPUT", "TEXTAREA", "SELECT", "OPTION", "SUMMARY", "A"]);
+const CONTROL_SELECTOR =
+  "button, input, textarea, select, option, summary, a[href], [contenteditable='true'], [role='button'], [role='textbox'], [role='combobox']";
 
+const keysDown = new Set<string>();
+const padHeldBySlot = new Map<number, Set<Button>>();
 const held = new Set<Button>();
 const pressedNow = new Set<Button>();
 const pressedFrame = new Set<Button>();
 const repeatTimer = new Map<Button, number>();
 const repeatFrame = new Set<Button>();
 let anyListener: (() => void) | null = null;
-const padHeld = new Set<Button>();
 let anyNow = false;
 let anyFrame = false;
 let textHandler: ((key: string) => void) | null = null;
+let suppressPadUntilNeutral = false;
 
 /** While set, printable keys and Backspace go to `handler` instead of mapping to buttons. */
 export function setTextCapture(handler: ((key: string) => void) | null): void {
   textHandler = handler;
 }
 
+function isAltGraph(e: KeyboardEvent): boolean {
+  // Synthetic events in tests may not implement getModifierState.
+  return typeof e.getModifierState === "function" && e.getModifierState("AltGraph");
+}
+
+function isBrowserShortcut(e: KeyboardEvent): boolean {
+  return (e.ctrlKey || e.metaKey || e.altKey) && !isAltGraph(e);
+}
+
+function isHtmlControl(target: EventTarget | null): boolean {
+  if (!target || typeof target !== "object") return false;
+  if (typeof Element !== "undefined" && target instanceof Element) {
+    if (typeof HTMLElement !== "undefined" && target instanceof HTMLElement) {
+      if (target.isContentEditable) return true;
+    }
+    return target.closest(CONTROL_SELECTOR) !== null;
+  }
+  // Lightweight event targets in tests and embeds only expose tagName.
+  if (!("tagName" in target)) return false;
+  const { tagName } = target;
+  if (typeof tagName !== "string") return false;
+  return CONTROL_TAGS.has(tagName.toUpperCase());
+}
+
+function isKeyboardFromHtmlControl(e: KeyboardEvent): boolean {
+  if (isHtmlControl(e.target)) return true;
+  return typeof document !== "undefined" && isHtmlControl(document.activeElement);
+}
+
 function textKey(e: KeyboardEvent): string | null {
+  if (typeof e.key !== "string") return null;
   if (e.key === "Backspace") return e.key;
   if (e.key.length !== 1) return null;
   // AltGr reports Ctrl+Alt on Windows, and it types "@" on Spanish keyboards.
   const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
-  return plain || e.getModifierState("AltGraph") ? e.key : null;
+  return plain || isAltGraph(e) ? e.key : null;
+}
+
+function syncHeld(): void {
+  const keyboard = new Set<Button>();
+  for (const code of keysDown) {
+    const b = KEYMAP[code];
+    if (b) keyboard.add(b);
+  }
+  const pad = new Set<Button>();
+  for (const slot of padHeldBySlot.values()) {
+    for (const b of slot) pad.add(b);
+  }
+  for (const b of ALL) {
+    const now = keyboard.has(b) || pad.has(b);
+    const was = held.has(b);
+    if (now && !was) {
+      held.add(b);
+      pressedNow.add(b);
+      anyNow = true;
+    } else if (!now && was) {
+      held.delete(b);
+      repeatTimer.delete(b);
+    }
+  }
+}
+
+function padIsActive(pad: Gamepad | null | undefined): pad is Gamepad {
+  if (!pad) return false;
+  const connected: unknown = pad.connected;
+  return connected !== false;
+}
+
+function readPadState(pad: Gamepad): Record<Button, boolean> {
+  const ax = pad.axes[0] ?? 0;
+  const ay = pad.axes[1] ?? 0;
+  const btn = (i: number): boolean => pad.buttons[i]?.pressed ?? false;
+  return {
+    up: ay < -0.5 || btn(12),
+    down: ay > 0.5 || btn(13),
+    left: ax < -0.5 || btn(14),
+    right: ax > 0.5 || btn(15),
+    confirm: btn(0),
+    cancel: btn(1),
+    menu: btn(3) || btn(9),
+    run: btn(2),
+  };
+}
+
+function setPadSlot(index: number, next: readonly Button[]): void {
+  const prev = padHeldBySlot.get(index);
+  if (!prev && next.length === 0) return;
+  const nextSet = new Set(next);
+  for (const b of nextSet) {
+    if (!prev?.has(b)) anyNow = true;
+  }
+  if (nextSet.size === 0) padHeldBySlot.delete(index);
+  else padHeldBySlot.set(index, nextSet);
+  syncHeld();
+}
+
+function clearPadSlots(): void {
+  if (padHeldBySlot.size === 0) return;
+  padHeldBySlot.clear();
+  syncHeld();
 }
 
 export function initInput(onFirstInput: () => void): void {
   anyListener = onFirstInput;
   window.addEventListener("keydown", (e) => {
+    if (isKeyboardFromHtmlControl(e)) return;
+    // Shift+Tab must reach the browser so focus can leave the canvas.
+    if (e.shiftKey && e.code === "Tab") return;
+    if (isBrowserShortcut(e)) return;
     const b = KEYMAP[e.code];
     anyListener?.();
     if (!e.repeat) anyNow = true;
@@ -64,16 +167,31 @@ export function initInput(onFirstInput: () => void): void {
     }
     if (!b) return;
     e.preventDefault();
-    if (!held.has(b)) pressedNow.add(b);
-    held.add(b);
+    if (!keysDown.has(e.code)) {
+      keysDown.add(e.code);
+      syncHeld();
+    }
   });
   window.addEventListener("keyup", (e) => {
-    const b = KEYMAP[e.code];
-    if (b) held.delete(b);
+    if (keysDown.delete(e.code)) syncHeld();
   });
-  window.addEventListener("blur", () => held.clear());
+  window.addEventListener("blur", () => {
+    keysDown.clear();
+    padHeldBySlot.clear();
+    for (const b of ALL) {
+      held.delete(b);
+      repeatTimer.delete(b);
+    }
+    pressedNow.clear();
+    pressedFrame.clear();
+    repeatFrame.clear();
+    anyNow = false;
+    anyFrame = false;
+    suppressPadUntilNeutral = true;
+  });
   // Inside an embed (itch.io) a click is what gives the page keyboard focus.
-  window.addEventListener("pointerdown", () => {
+  window.addEventListener("pointerdown", (e) => {
+    if (isHtmlControl(e.target)) return;
     window.focus();
     anyListener?.();
     anyNow = true;
@@ -81,36 +199,41 @@ export function initInput(onFirstInput: () => void): void {
 }
 
 function pollGamepad(): void {
-  const pads = typeof navigator.getGamepads === "function" ? navigator.getGamepads() : [];
-  for (const pad of pads) {
-    if (!pad) continue;
-    const ax = pad.axes[0] ?? 0;
-    const ay = pad.axes[1] ?? 0;
-    const btn = (i: number): boolean => pad.buttons[i]?.pressed ?? false;
-    const state: Record<Button, boolean> = {
-      up: ay < -0.5 || btn(12),
-      down: ay > 0.5 || btn(13),
-      left: ax < -0.5 || btn(14),
-      right: ax > 0.5 || btn(15),
-      confirm: btn(0),
-      cancel: btn(1),
-      menu: btn(3) || btn(9),
-      run: btn(2),
-    };
-    for (const b of ALL) {
-      if (state[b]) {
-        if (!held.has(b)) {
-          pressedNow.add(b);
-          anyNow = true;
-        }
-        held.add(b);
-        anyListener?.();
-      } else if (padHeld.has(b)) {
-        held.delete(b);
+  const raw =
+    typeof navigator !== "undefined" && typeof navigator.getGamepads === "function"
+      ? navigator.getGamepads()
+      : [];
+  const pads = raw ?? [];
+  if (suppressPadUntilNeutral) {
+    let anyActive = false;
+    for (const pad of pads) {
+      if (!padIsActive(pad)) continue;
+      const state = readPadState(pad);
+      if (ALL.some((b) => state[b])) {
+        anyActive = true;
+        break;
       }
-      if (state[b]) padHeld.add(b);
-      else padHeld.delete(b);
     }
+    if (anyActive) {
+      clearPadSlots();
+      return;
+    }
+    suppressPadUntilNeutral = false;
+  }
+  const indices = new Set<number>(padHeldBySlot.keys());
+  const count = Math.max(pads.length, 4);
+  for (let i = 0; i < count; i++) indices.add(i);
+  for (const i of indices) {
+    const pad = pads[i] ?? null;
+    if (!padIsActive(pad)) {
+      setPadSlot(i, []);
+      continue;
+    }
+    const state = readPadState(pad);
+    const next: Button[] = [];
+    for (const b of ALL) if (state[b]) next.push(b);
+    setPadSlot(i, next);
+    if (next.length > 0) anyListener?.();
   }
 }
 /** Call once per frame before updating scenes. */

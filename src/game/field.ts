@@ -4,6 +4,21 @@ import { mapDef } from "../data/maps";
 import { campaignMap } from "../data/timeline";
 import { drawLanStomp } from "./lan-pulse";
 import { drawScenery, drawTimeline } from "./timeline-art";
+import {
+  bannerAlpha,
+  drawEncounterRadii,
+  drawGuidePanel,
+  drawGuideRoute,
+  drawGuideTarget,
+  drawNotice,
+  ENCOUNTER_RADIUS,
+  findGuidePath,
+  guideLines,
+  guidePlan,
+  ROUTE_CLEARANCE,
+  type GuidePlan,
+  type GuidePoint,
+} from "./field-guide";
 import { addItem } from "./inventory";
 import { memberDef, memberName } from "../data/party";
 import { ENEMIES } from "../data/enemies";
@@ -45,7 +60,18 @@ import {
   IDLE_GESTURE_OFFSETS,
   IDLE_GESTURE_PERIOD,
 } from "./sprites";
-import { activeIds, flag, joinParty, restoreAll, saveGame, setFlag, type GameState } from "./state";
+import {
+  activeIds,
+  flag,
+  joinParty,
+  restoreAll,
+  saveGame,
+  setFlag,
+  type GameState,
+  loadGame,
+  isDemoMode,
+} from "./state";
+import { formatPlaytime } from "./save-info";
 
 type Actor = {
   id: string;
@@ -127,6 +153,12 @@ export class FieldScene implements Scene, ScriptApi {
   private walking = false;
   /** Ventana local de reacción de CRT del pisotón del Gran Troll (segundos restantes). */
   private lanStompRemaining = 0;
+  /** Encuentros de los que el jugador se retiró: no reabren hasta salir del radio o pulsar Z. */
+  private dismissed = new Set<string>();
+  /** Aviso breve tras retirarse de un encuentro (segundos restantes). */
+  private notice = 0;
+  private routeKey = "";
+  private routePath: GuidePoint[] = [];
 
   get state(): GameState {
     return game.state;
@@ -167,6 +199,10 @@ export class FieldScene implements Scene, ScriptApi {
     this.defeated.clear();
     this.firedTriggers.clear();
     this.lanStompRemaining = 0;
+    this.dismissed.clear();
+    this.notice = 0;
+    this.routeKey = "";
+    this.routePath = [];
     this.state.map = o.map;
     this.state.x = o.x;
     this.state.y = o.y;
@@ -484,8 +520,21 @@ export class FieldScene implements Scene, ScriptApi {
   }
 
   private interact(): void {
+    if (this.rearmSpawn()) return;
     const action = this.interaction();
     if (action) void this.run(action.script);
+  }
+
+  /** Pulsar Z dentro del radio de un encuentro del que te retiraste lo reabre. */
+  private rearmSpawn(): boolean {
+    for (const s of this.map.spawns) {
+      if (!this.dismissed.has(s.id) || !this.spawnVisible(s)) continue;
+      if (this.spawnDistance(s) > ENCOUNTER_RADIUS) continue;
+      this.dismissed.delete(s.id);
+      this.notice = 0;
+      return true;
+    }
+    return false;
   }
 
   private interaction(): { label: string; script: Script } | null {
@@ -582,13 +631,26 @@ export class FieldScene implements Scene, ScriptApi {
     return true;
   }
 
+  private spawnDistance(s: Pick<SpawnDef, "x" | "y">): number {
+    const sx = s.x * TILE + TILE / 2;
+    const sy = s.y * TILE + TILE;
+    return Math.hypot(sx - this.player.x, sy - this.player.y);
+  }
+
   private checkSpawns(): void {
+    for (const s of this.map.spawns) {
+      if (
+        this.dismissed.has(s.id) &&
+        (!this.spawnVisible(s) || this.spawnDistance(s) > ENCOUNTER_RADIUS)
+      ) {
+        this.dismissed.delete(s.id);
+      }
+    }
     if (this.cooldown > 0) return;
     for (const s of this.map.spawns) {
       if (!this.spawnVisible(s)) continue;
-      const sx = s.x * TILE + TILE / 2;
-      const sy = s.y * TILE + TILE;
-      if (Math.hypot(sx - this.player.x, sy - this.player.y) > 22) continue;
+      if (this.dismissed.has(s.id)) continue;
+      if (this.spawnDistance(s) > ENCOUNTER_RADIUS) continue;
       void this.run(async (api) => {
         const tactical = tacticalCampaign() || isTacticalEncounter(this.map.id, s.encounter);
         if (tacticalCampaign()) {
@@ -597,7 +659,9 @@ export class FieldScene implements Scene, ScriptApi {
         }
         const choice = tactical ? await negotiate(api, s) : "fight";
         if (choice === "leave") {
-          this.cooldown = 2.5;
+          this.dismissed.add(s.id);
+          this.notice = 3.5;
+          this.sfx("cancel");
           return;
         }
         if (choice === "fight" && s.before) await s.before(api);
@@ -627,6 +691,7 @@ export class FieldScene implements Scene, ScriptApi {
   update(dt: number): void {
     this.banner = Math.max(0, this.banner - dt);
     this.cooldown = Math.max(0, this.cooldown - dt);
+    this.notice = Math.max(0, this.notice - dt);
     this.lanStompRemaining = Math.max(0, this.lanStompRemaining - dt);
     this.player.t += dt;
     for (const f of this.followers) f.t += dt;
@@ -691,8 +756,74 @@ export class FieldScene implements Scene, ScriptApi {
     this.cam.y = y;
   }
 
+  private isTalking(): boolean {
+    const top = game.stack.top;
+    return top !== null && top !== this;
+  }
+
+  private guide(): GuidePlan | null {
+    const pcAvailable = Boolean(this.npc("registro-lan")?.visible);
+    return guidePlan(this.state, this.map, pcAvailable);
+  }
+
+  private guideBlocked(x: number, y: number): boolean {
+    if (this.cells[y]?.[x]?.solid) return true;
+    if (this.map.chests.some((c) => c.x === x && c.y === y)) return true;
+    if (
+      this.map.warps.some(
+        (w) => x >= w.x && x < w.x + (w.w ?? 1) && y >= w.y && y < w.y + (w.h ?? 1),
+      )
+    ) {
+      return true;
+    }
+    if (
+      this.npcs.some(
+        (n) => n.visible && Math.floor(n.x / TILE) === x && Math.floor((n.y - 1) / TILE) === y,
+      )
+    ) {
+      return true;
+    }
+    for (const s of this.map.spawns) {
+      if (!this.spawnVisible(s)) continue;
+      const sx = s.x * TILE + TILE / 2;
+      const sy = s.y * TILE + TILE;
+      const cx = (x + 0.5) * TILE;
+      const cy = (y + 1) * TILE;
+      if (Math.hypot(cx - sx, cy - sy) <= ENCOUNTER_RADIUS + ROUTE_CLEARANCE) return true;
+    }
+    return false;
+  }
+
+  private guideRoute(plan: GuidePlan): GuidePoint[] {
+    const pc = plan.optionalPc;
+    if (!pc) return [];
+    const px = Math.floor(this.player.x / TILE);
+    const py = Math.floor((this.player.y - 1) / TILE);
+    const spawns = this.map.spawns
+      .filter((s) => this.spawnVisible(s))
+      .map((s) => s.id)
+      .join(",");
+    const npcs = this.npcs
+      .filter((n) => n.visible)
+      .map((n) => `${n.x}|${n.y}`)
+      .join(",");
+    const key = `${this.map.id}:${px},${py}:${pc.standX},${pc.standY}:${spawns}:${npcs}`;
+    if (key === this.routeKey) return this.routePath;
+    this.routeKey = key;
+    this.routePath =
+      findGuidePath({
+        width: this.w,
+        height: this.h,
+        from: { x: px, y: py },
+        to: { x: pc.standX, y: pc.standY },
+        blocked: (x, y) => this.guideBlocked(x, y),
+      }) ?? [];
+    return this.routePath;
+  }
+
   draw(ctx: CanvasRenderingContext2D): void {
     this.drawWorld(ctx);
+    const talking = this.isTalking();
     if (this.banner > 0) {
       const title = this.map.name;
       const fullW = measureText(title) + 24;
@@ -718,7 +849,7 @@ export class FieldScene implements Scene, ScriptApi {
       const hits = (r: typeof box, b: (typeof bosses)[number]): boolean =>
         r.x < b.right && r.x + r.w > b.left && r.y < b.bottom && r.y + r.h > b.top;
       const blocking = bosses.filter((b) => hits(box, b));
-      ctx.globalAlpha = Math.min(1, this.banner * 2);
+      ctx.globalAlpha = bannerAlpha(this.banner, talking);
       if (blocking.length === 0) {
         drawWindow(ctx, box);
         drawText(ctx, title, { x: SCREEN_W / 2, y: 14, align: "center", color: "#f8c060" });
@@ -745,6 +876,16 @@ export class FieldScene implements Scene, ScriptApi {
         );
       }
       ctx.globalAlpha = 1;
+    }
+    if (this.busy === 0 && !talking) {
+      const plan = this.guide();
+      if (plan) {
+        const camX = Math.round(this.cam.x);
+        const camY = Math.round(this.cam.y);
+        if (plan.target) drawGuideTarget(ctx, plan.target, camX, camY);
+        drawGuidePanel(ctx, guideLines(plan));
+      }
+      if (this.notice > 0) drawNotice(ctx);
     }
     const action = this.interaction();
     if (action) {
@@ -807,6 +948,12 @@ export class FieldScene implements Scene, ScriptApi {
     drawScenery(ctx, this.map, this.state, camX, camY, time);
     if (this.lanStompRemaining > 0) {
       drawLanStomp(ctx, this.map, this.state, camX, camY, time, this.lanStompRemaining);
+    }
+    if (opts.actors && this.busy === 0 && !this.isTalking()) {
+      const active = this.map.spawns.filter((s) => this.spawnVisible(s));
+      drawEncounterRadii(ctx, active, camX, camY);
+      const plan = this.guide();
+      if (plan?.optionalPc) drawGuideRoute(ctx, this.guideRoute(plan), camX, camY);
     }
     type Drawable = { y: number; draw: () => void };
     const list: Drawable[] = [];
@@ -892,7 +1039,7 @@ export class FieldScene implements Scene, ScriptApi {
     return say(who, text);
   }
 
-  choose(o: { who: string | null; text: string; choices: string[] }): Promise<number> {
+  choose(o: Parameters<typeof choose>[0]): Promise<number> {
     this.cancelIdleGestures();
     return choose(o);
   }
@@ -961,6 +1108,7 @@ export class FieldScene implements Scene, ScriptApi {
   }
 
   async battle(e: Encounter, spawn?: SpawnDef): Promise<boolean> {
+    const checkpoint = isDemoMode() && spawn ? structuredClone(this.state) : undefined;
     playSfx("buzz");
     await this.flash("#ffffff");
     const match =
@@ -1007,7 +1155,7 @@ export class FieldScene implements Scene, ScriptApi {
       }
       return false;
     }
-    game.stack.reset(new GameOverScene());
+    game.stack.reset(new GameOverScene(checkpoint));
     return new Promise<boolean>(() => {});
   }
 
@@ -1073,9 +1221,14 @@ export class FieldScene implements Scene, ScriptApi {
   async saveMenu(): Promise<void> {
     playSfx("save");
     restoreAll(this.state);
+    const previous = loadGame();
+    const slot = isDemoMode() ? "demo" : "normal";
     const r = await choose({
       who: null,
-      text: "Un hilo con chincheta. El grupo descansa. ¿Guardar la partida?",
+      text: previous
+        ? `El grupo descansa. ¿Sobrescribir la partida ${slot} de ${previous.map} (${formatPlaytime(previous.playtime)})? Se conserva una copia anterior.`
+        : "Un hilo con chincheta. El grupo descansa. ¿Guardar la partida?",
+      preselect: previous ? 1 : 0,
       choices: ["Guardar", "No"],
     });
     if (r !== 0) return;

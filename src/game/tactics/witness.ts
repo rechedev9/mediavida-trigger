@@ -28,7 +28,7 @@ export async function witness(api: ScriptApi): Promise<boolean> {
       },
       ask: {
         who: "mystee",
-        text: "¿Confirmo la prueba ante el Gran Troll?",
+        text: "¿Confirmo la prueba ante el Gran Troll? Si eliges «Resolverlo sin su testimonio», podrás presentar la prueba personalmente; no hace falta pelear.",
         accept: "Que Mystee corrobore la prueba",
         refuse: "Resolverlo sin su testimonio",
       },
@@ -46,7 +46,7 @@ export async function witness(api: ScriptApi): Promise<boolean> {
       },
       ask: {
         who: "tute07011988",
-        text: "¿Presento la prueba ante el Gran Troll?",
+        text: "¿Presento la prueba ante el Gran Troll? Si eliges «Resolverlo sin su réplica», podrás presentar la prueba personalmente; no hace falta pelear.",
         accept: "Que Tute presente el registro",
         refuse: "Resolverlo sin su réplica",
       },
@@ -60,12 +60,14 @@ export async function witness(api: ScriptApi): Promise<boolean> {
   if (!ally) return false;
 
   await api.say(ally.offer.who, ally.offer.text);
-  const choice = await api.choose({
+  const prompt = {
     who: ally.ask.who,
     text: ally.ask.text,
     choices: [ally.ask.accept, ally.ask.refuse],
     preselect: 1,
-  });
+    cancel: "last" as const,
+  };
+  const choice = await api.choose(prompt);
   if (choice !== 0) return false;
 
   await api.say(ally.accept.who, ally.accept.text);

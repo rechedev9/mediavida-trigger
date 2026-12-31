@@ -50,6 +50,11 @@ export type Match = {
 export type Order = {
   label: string;
   hint: string;
+  /** Solo para la vista previa; la ejecución siempre vuelve a validar el alcance. */
+  from?: (cell: Cell) => boolean;
+  combo?: boolean;
+  future?: boolean;
+  submenu?: boolean;
   disabled?: boolean;
   focus?: Cell;
   danger?: Cell[];

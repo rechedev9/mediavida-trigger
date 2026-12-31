@@ -22,6 +22,16 @@ async function visitLanModWithClue(api: ScriptApi) {
   }
 }
 
+/** Puesto opcional: PC del fondo a la izquierda; se examina desde la casilla de abajo. */
+export const LAN_OPTIONAL_PC = {
+  id: "registro-lan",
+  tileX: 2,
+  tileY: 12,
+  standX: 2,
+  standY: 13,
+  label: "PC opcional",
+} as const;
+
 // Puesto opcional: PC del fondo a la izquierda, coordenada mundo (2, 12); se examina desde (2, 13).
 async function examineLanProof(api: ScriptApi) {
   if (!tacticalEnabled()) return;
@@ -199,10 +209,10 @@ export const lan: MapDef = {
         ),
     },
     {
-      id: "registro-lan",
+      id: LAN_OPTIONAL_PC.id,
       sprite: null,
-      x: 2,
-      y: 12,
+      x: LAN_OPTIONAL_PC.tileX,
+      y: LAN_OPTIONAL_PC.tileY,
       talk: examineLanProof,
     },
     {

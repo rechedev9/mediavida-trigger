@@ -6,12 +6,14 @@ import type { FxId } from "./data/types";
 import { loadData, loadPlainImage, loadSheet } from "./engine/assets";
 import { drawBar, drawText, initFont, setWindowTheme } from "./engine/gfx";
 import { initInput, updateInput } from "./engine/input";
+import { installReading } from "./engine/reading";
 import { createScreen, SCREEN_H, SCREEN_W } from "./engine/screen";
+import { DemoResumeScene } from "./game/demo-resume";
 import { FieldScene } from "./game/field";
 import { draw, game, setState, update } from "./game/game";
 import { NamingScene } from "./game/naming";
 import { StartScene } from "./game/start";
-import { loadGame, newGame, type GameState } from "./game/state";
+import { loadGame, loadSaveRecord, newGame, type GameState } from "./game/state";
 import { TitleScene } from "./game/title";
 import { demoState } from "./game/tactics/demo";
 
@@ -79,8 +81,23 @@ function startGame(o: { load: boolean }): void {
     void enterGame(saved);
     return;
   }
+  if (o.load) {
+    showTitle();
+    return;
+  }
+  const demo = demoState();
+  if (demo) {
+    void enterGame(demo);
+    return;
+  }
   game.timers.clear();
-  game.stack.reset(new NamingScene((heroName) => void enterGame({ ...newGame(), heroName })));
+  game.stack.reset(
+    new NamingScene((heroName) => {
+      const state = newGame();
+      state.settings.reducedMotion = game.state.settings.reducedMotion;
+      void enterGame({ ...state, heroName });
+    }),
+  );
 }
 
 async function enterGame(state: GameState): Promise<void> {
@@ -99,6 +116,11 @@ function showTitle(): void {
   game.stack.reset(new TitleScene(startGame));
 }
 
+function startDemo(): void {
+  const demo = demoState();
+  if (demo) void enterGame(demo);
+}
+
 async function boot(): Promise<void> {
   const host = document.getElementById("app") ?? document.body;
   const { ctx } = createScreen(host);
@@ -108,11 +130,29 @@ async function boot(): Promise<void> {
   await preload(ctx);
   game.hooks.title = showTitle;
   game.hooks.continueGame = () => startGame({ load: true });
+  game.hooks.retryDemo = (checkpoint) => (checkpoint ? void enterGame(checkpoint) : startDemo());
   game.fade.alpha = 0;
   const demo = demoState();
-  if (demo) await enterGame(demo);
-  else game.stack.reset(new StartScene(showTitle));
+  if (demo) {
+    const saved = loadSaveRecord();
+    if (saved)
+      game.stack.reset(
+        new DemoResumeScene(
+          saved.state,
+          saved.savedAt,
+          (state) => void enterGame(state),
+          startDemo,
+        ),
+      );
+    else await enterGame(demo);
+  } else game.stack.reset(new StartScene(showTitle));
 
+  const reading = installReading(ctx.canvas, {
+    get: () => game.state.settings.reducedMotion,
+    set: (value) => {
+      game.state.settings.reducedMotion = value;
+    },
+  });
   let last = performance.now();
   let acc = 0;
   const frame = (now: number): void => {
@@ -120,12 +160,17 @@ async function boot(): Promise<void> {
     last = now;
     while (acc >= STEP) {
       updateInput(STEP);
-      update(STEP);
+      if (!reading.paused) update(STEP);
       acc -= STEP;
+    }
+    if (reading.paused) {
+      requestAnimationFrame(frame);
+      return;
     }
     ctx.fillStyle = "#000000";
     ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
     draw(ctx);
+    reading.publish();
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

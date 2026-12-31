@@ -1,5 +1,6 @@
 import { getData, getImage, type Sheet } from "./assets";
 import { isRecord, num, str } from "./guards";
+import { readLine } from "./reading";
 
 type Font = {
   image: HTMLImageElement;
@@ -81,6 +82,7 @@ function tintedFont(color: string): HTMLCanvasElement | null {
 }
 
 export type TextOptions = {
+  spoken?: string;
   x: number;
   y: number;
   color?: string;
@@ -89,6 +91,7 @@ export type TextOptions = {
 };
 
 export function drawText(ctx: CanvasRenderingContext2D, text: string, opts: TextOptions): void {
+  readLine(opts.spoken ?? text);
   const color = opts.color ?? "#f8f8f8";
   const shadow = opts.shadow === undefined ? "#181010" : opts.shadow;
   let x = Math.round(opts.x);

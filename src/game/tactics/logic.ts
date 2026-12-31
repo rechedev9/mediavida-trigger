@@ -44,12 +44,14 @@ export async function logic(api: ScriptApi): Promise<boolean> {
     "ia",
     "Tasa de erratas humana: inaceptable. ¿Algún argumento antes de proceder a corregiros?",
   );
-  const choice = await api.choose({
+  const prompt = {
     who: "ia",
     text: "¿Qué oponéis a mi diagnóstico?",
     choices: [...proofs.map((proof) => proof.label), FIGHT],
     preselect: 0,
-  });
+    cancel: "ignore" as const,
+  };
+  const choice = await api.choose(prompt);
   const proof = proofs[choice];
   if (!proof) return false;
 

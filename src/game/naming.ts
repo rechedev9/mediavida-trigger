@@ -26,7 +26,7 @@ const ROWS = [
   "3456789!?@",
 ].map((r) => Array.from(r));
 const COLS = 10;
-const ACTIONS = ["Borrar", "Fin"] as const;
+const ACTIONS = ["Borrar", "Jugar"] as const;
 const ACTION_ROW = ROWS.length;
 const GRID = { x: 16, y: 80, w: 224, h: 114 };
 const CELL_W = 20;
@@ -161,7 +161,7 @@ export class NamingScene implements Scene {
     if (wasPressed("cancel")) this.erase();
     if (!wasPressed("confirm")) return;
     if (this.row === ACTION_ROW) {
-      if (ACTIONS[this.col] === "Fin") this.finish();
+      if (ACTIONS[this.col] === "Jugar") this.finish();
       else this.erase();
       return;
     }
@@ -192,7 +192,7 @@ export class NamingScene implements Scene {
       align: "center",
       color: "#a8a0b8",
     });
-    drawText(ctx, "Esc borra. Enter en Fin para empezar.", {
+    drawText(ctx, "Esc borra. Enter en Jugar para empezar.", {
       x: SCREEN_W / 2,
       y: 210,
       align: "center",
@@ -202,18 +202,23 @@ export class NamingScene implements Scene {
 
   private drawName(ctx: CanvasRenderingContext2D): void {
     const def = memberDef(HERO_ID);
-    drawWindow(ctx, { x: 40, y: 28, w: 176, h: 46 });
-    drawFace(ctx, { id: HERO_ID, x: 48, y: 35, color: def.color });
+    drawWindow(ctx, { x: 40, y: 24, w: 176, h: 52 });
+    drawFace(ctx, { id: HERO_ID, x: 48, y: 34, color: def.color });
     const x = 90;
     const text = this.draft.text;
-    drawText(ctx, text, { x, y: 37, color: this.draft.isDefault ? "#a8a0b8" : "#f8f8f8" });
+    drawText(ctx, text, { x, y: 29, color: this.draft.isDefault ? "#a8a0b8" : "#f8f8f8" });
     if (!this.done && Math.floor(this.t * 3) % 2 === 0) {
       ctx.fillStyle = "#f88820";
-      ctx.fillRect(x + measureText(text), 47, 5, 1);
+      ctx.fillRect(x + measureText(text), 39, 5, 1);
     }
-    drawText(ctx, `${def.title}  ${Array.from(text).length}/${HERO_NAME_MAX}`, {
+    drawText(ctx, `Rango: ${def.title}`, {
       x,
-      y: 53,
+      y: 43,
+      color: "#a8a0b8",
+    });
+    drawText(ctx, `Caracteres: ${Array.from(text).length}/${HERO_NAME_MAX}`, {
+      x,
+      y: 55,
       color: "#a8a0b8",
     });
   }
@@ -234,7 +239,7 @@ export class NamingScene implements Scene {
     const y = GRID.y + 11 + ROWS.length * LINE_H;
     ACTIONS.forEach((label, i) => {
       const x = ACTION_X[i] ?? 0;
-      drawText(ctx, label, { x, y, color: label === "Fin" ? "#f8c060" : "#f8f8f8" });
+      drawText(ctx, label, { x, y, color: label === "Jugar" ? "#f8c060" : "#f8f8f8" });
       if (this.row === ACTION_ROW && this.col === i) drawCursor(ctx, { x, y, t: this.t });
     });
   }

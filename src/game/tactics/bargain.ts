@@ -33,12 +33,15 @@ export async function bargain(api: ScriptApi): Promise<boolean> {
       });
     options.push({ kind: "leave", label: "Retirarse y luchar" });
 
-    const choice = await api.choose({
+    const prompt = {
       who: "gran-troll",
       text: `Con el registro pasáis gratis. Si me metéis miedo, me acordaré. Podéis pagar ${BARGAIN_PRICE} de karma una sola vez. Cualquier acuerdo da la XP y el karma del encuentro.`,
       choices: options.map((option) => option.label),
       preselect: options.length - 1,
-    });
+      cancel: "ignore" as const,
+      guard: true,
+    };
+    const choice = await api.choose(prompt);
     const picked = options[choice] ?? options.at(-1);
     if (!picked) return false;
 

@@ -75,6 +75,16 @@ function routeFlags(
 }
 
 describe("T80 memoria de Lagvos sobre la campaña", () => {
+  test("los pactos amortiguan solo la apertura sin cambiar el blanco", () => {
+    const boss = unit("e0", "enemy", 8, 4);
+    const m = match([boss, unit("novato", "party", 2, 2)], { timeline: 3 });
+    const original = lagvosIntent(m, boss);
+    m.flags["agreement:mafia:boss"] = 1;
+    m.flags["agreement:inventado"] = 1;
+    expect(lagvosIntent(m, boss)).toEqual({ ...original, damage: original.damage - 3 });
+    m.round = 4;
+    expect(lagvosIntent(m, boss)).toEqual(original);
+  });
   test("reconoce las cuatro rutas y el legado con nombres breves y daño 65..95", () => {
     const fakeRandom = spyOn(Math, "random").mockImplementation(() => {
       throw new Error("lagvosIntent no debe usar azar");

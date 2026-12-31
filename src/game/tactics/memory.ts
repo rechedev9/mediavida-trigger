@@ -120,6 +120,17 @@ function planArea(m: Match, u: Unit, party: Unit[]): { cells: Cell[]; victims: U
   return best;
 }
 
+export function pactReduction(m: Match) {
+  if (m.round !== 1 || !m.flags) return 0;
+  const support = [
+    "agreement:lan:boss",
+    "agreement:mafia:boss",
+    "agreement:cueva:boss",
+    "agreement:lan:s3",
+  ].filter((key) => hasFlag(m.flags, key)).length;
+  return Math.min(support * 3, damageFor(memoryOf(m.flags), m.flags) - MIN_DAMAGE);
+}
+
 function damageFor(memory: Memory, flags: Record<string, number>): number {
   const found = EVIDENCE_FLAGS.reduce((total, name) => total + (hasFlag(flags, name) ? 1 : 0), 0);
   const bonus = Math.min(5, found) * 2;
@@ -140,7 +151,7 @@ export function lagvosIntent(m: Match, u: Unit): Intent {
   const flags = m.flags ?? {};
   const memory = memoryOf(flags);
   const name = NAMES[memory];
-  const damage = damageFor(memory, flags);
+  const damage = damageFor(memory, flags) - pactReduction(m);
   const party = livingParty(m);
   if (party.length === 0) {
     return { actor: u.key, name, target: null, cells: [], damage: 0 };

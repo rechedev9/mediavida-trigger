@@ -1,6 +1,7 @@
 import { drawText, measureText } from "../../engine/gfx";
 import type { Cell, Intent, Match, Unit } from "./types";
 import { same } from "./types";
+import { displayName } from "./ribbon";
 
 /** Origen en pantalla del tablero táctico (16x9 casillas de 16 px). */
 const BOARD_X = 0;
@@ -127,9 +128,17 @@ function headerText(w: Warning): string {
   if (w.actor.id === "banhammer" && w.intent.name.startsWith("Votos "))
     return w.intent.name.split(" · ")[0] ?? w.intent.name;
   const damage = `${w.intent.damage}`;
-  if (w.area) return `${w.actor.name}: ${w.intent.name} - ${AREA_NAME} (${damage})`;
-  const targetName = w.target?.name ?? "objetivo";
-  return `${w.actor.name}: ${w.intent.name} -> ${targetName} (${damage})`;
+  if (w.area) {
+    const full = `${w.actor.name}: ${w.intent.name} · ${AREA_NAME} · base ${damage}`;
+    if (measureText(full) <= HEADER_MAX_WIDTH) return full;
+    const tail = ` · zona · base ${damage}`;
+    return (
+      fitText(`${w.actor.name}: ${w.intent.name}`, HEADER_MAX_WIDTH - measureText(tail)) + tail
+    );
+  }
+  const targetName = w.target ? displayName(w.target) : "objetivo";
+  const tail = ` -> ${targetName} · base ${damage}`;
+  return fitText(`${w.actor.name}: ${w.intent.name}`, HEADER_MAX_WIDTH - measureText(tail)) + tail;
 }
 
 function focusedIntent(m: Match, warnings: Warning[], focus: Cell): Warning | null {
@@ -183,6 +192,9 @@ export function drawWarnings(
 
   drawIcon(ctx, HEADER_ICON_X, HEADER_ICON_Y, chosen.area);
   drawText(ctx, fitText(headerText(chosen), HEADER_MAX_WIDTH), {
+    spoken: chosen.intent.name.startsWith("Votos ")
+      ? chosen.intent.name
+      : `${chosen.actor.name}: ${chosen.intent.name}, ${chosen.target?.name ?? AREA_NAME}, daño base ${chosen.intent.damage}`,
     x: HEADER_TEXT_X,
     y: HEADER_TEXT_Y,
     color: chosen.area ? AREA_COLOR : DIRECT_COLOR,
