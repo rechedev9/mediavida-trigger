@@ -1,4 +1,13 @@
-import { distance, type Board, type Device, type Match, type Unit } from "./types";
+import {
+  distance,
+  same,
+  type Board,
+  type Cell,
+  type Device,
+  type Match,
+  type Order,
+  type Unit,
+} from "./types";
 
 type Seed = readonly [kind: Device["kind"], x: number, y: number, on?: boolean];
 
@@ -82,4 +91,25 @@ export function createDevices(board: Board, mapId: string): Device[] {
 /** Objetos que una unidad puede usar: alcance 1, incluida su propia casilla. */
 export function nearby(m: Match, u: Unit): Device[] {
   return m.devices.filter((device) => distance(device, u) <= 1);
+}
+
+export function focusedDevice(m: Match, cursor: Cell | undefined, order?: Order) {
+  if (cursor)
+    return (
+      m.devices.find((d) => same(d, cursor)) ?? m.devices.find((d) => distance(d, cursor) === 1)
+    );
+  if (!order?.focus) return undefined;
+  // Volcar apunta al destino; la primera casilla de peligro es la mesa original.
+  if (order.label.startsWith("Volcar mesa")) {
+    const source = order.danger?.[0];
+    if (source) return m.devices.find((d) => d.kind === "table" && same(d, source));
+  }
+  const focus = order.focus;
+  return m.devices.find(
+    (d) =>
+      d === focus ||
+      (same(d, focus) &&
+        ((d.kind === "fan" && order.label === "Ventilador") ||
+          (d.kind === "drink" && order.label === "Derramar bebida"))),
+  );
 }

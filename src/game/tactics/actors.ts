@@ -1,6 +1,6 @@
 import { ENEMIES } from "../../data/enemies";
 import { PARTY } from "../../data/party";
-import { getSheet, type Sheet } from "../../engine/assets";
+import { getSheet, loadSheet, type Sheet } from "../../engine/assets";
 import { drawBar, drawText, LINE_H, measureText, tagFrame } from "../../engine/gfx";
 import { SCREEN_H, SCREEN_W } from "../../engine/screen";
 import type { Cell, Match, Unit } from "./types";
@@ -16,6 +16,9 @@ const BAR_GAP = 5;
 const MARKER_GAP = 8;
 const POPUP_GAP = 28;
 const EDGE = 2;
+const TROLL_SHEET = "enemies/gran-troll-tactical";
+// Si la hoja táctica no está disponible, queda el sprite clásico precargado.
+if (typeof Image !== "undefined") void loadSheet(TROLL_SHEET).catch(() => null);
 
 const COLORS = {
   active: "#f8c060",
@@ -115,22 +118,25 @@ function fallbackLook(u: Unit): { color: string; size: [number, number] } {
   return { color: COLORS.fallback, size: [24, 24] };
 }
 
-function drawShadow(ctx: CanvasRenderingContext2D, cx: number, feet: number): void {
+function drawShadow(ctx: CanvasRenderingContext2D, cx: number, feet: number, troll: boolean): void {
   ctx.globalAlpha = 0.35;
   ctx.fillStyle = COLORS.shadow;
-  ctx.fillRect(cx - 5, feet - 2, 10, 2);
-  ctx.fillRect(cx - 3, feet - 3, 6, 1);
+  const radius = troll ? 12 : 5;
+  ctx.fillRect(cx - radius, feet - 2, radius * 2, 2);
+  ctx.fillRect(cx - radius + 2, feet - 3, radius * 2 - 4, 1);
+  if (troll) ctx.fillRect(cx - 9, feet, 18, 1);
   ctx.globalAlpha = 1;
 }
 
-function drawMarker(ctx: CanvasRenderingContext2D, cx: number, y: number): void {
+function drawMarker(ctx: CanvasRenderingContext2D, cx: number, y: number, below: boolean): void {
+  const dir = below ? -1 : 1;
   ctx.fillStyle = COLORS.activeDark;
-  ctx.fillRect(cx - 4, y - 1, 9, 2);
+  ctx.fillRect(cx - 4, below ? y : y - 1, 9, 2);
   for (let i = 0; i < 4; i++) {
     ctx.fillStyle = COLORS.activeDark;
-    ctx.fillRect(cx - 4 + i, y + 1 + i, 9 - i * 2, 1);
+    ctx.fillRect(cx - 4 + i, y + dir * (1 + i), 9 - i * 2, 1);
     ctx.fillStyle = COLORS.active;
-    ctx.fillRect(cx - 3 + i, y + i, 7 - i * 2, 1);
+    ctx.fillRect(cx - 3 + i, y + dir * i, 7 - i * 2, 1);
   }
 }
 
@@ -184,14 +190,21 @@ function drawUnit(
   still: boolean,
   impact: Hit | undefined,
   active: boolean,
+  inFront: boolean,
 ): Laid {
+  const troll = u.id === "gran-troll";
   const wanted =
-    entry.movingAnim ??
+    (troll && impact && impact.amount > 0 && !still ? "hurt" : entry.movingAnim) ??
     (u.hp <= 0 ? (u.side === "party" ? "ko" : "hurt") : u.side === "party" ? "idle-down" : "idle");
   const sheetId = `${u.side === "party" ? "chars" : "enemies"}/${u.id}`;
-  const sheet = getSheet(sheetId);
+  const tactical = troll ? getSheet(TROLL_SHEET) : null;
+  // Sin JSON, el cargador entrega la tira completa como un único fotograma.
+  const sheet =
+    tactical?.w === 32 && tactical.h === 32 && tactical.tags.has("idle")
+      ? tactical
+      : getSheet(sheetId);
   const blink = !still && impact !== undefined && Math.floor(time * 20) % 2 === 0;
-  const alpha = blink ? 0.45 : u.hp <= 0 ? 0.55 : 1;
+  const alpha = blink ? (troll ? 0.8 : 0.45) : u.hp <= 0 ? 0.55 : 1;
   let dw = 12;
   let dh = 26;
   let top = feet - dh;
@@ -207,7 +220,7 @@ function drawUnit(
       const dx = Math.round(cx - dw / 2);
       const dy = Math.round(feet - dh);
       top = dy;
-      drawShadow(ctx, cx, feet);
+      drawShadow(ctx, cx, feet, troll);
       ctx.globalAlpha = alpha;
       ctx.drawImage(sheet.image, rect.x, rect.y, rect.w, rect.h, dx, dy, dw, dh);
       ctx.globalAlpha = 1;
@@ -221,14 +234,16 @@ function drawUnit(
     const dx = Math.round(cx - dw / 2);
     const dy = Math.round(feet - dh);
     top = dy;
-    drawShadow(ctx, cx, feet);
+    drawShadow(ctx, cx, feet, troll);
     drawFallback(ctx, u, dx, dy, dw, dh, look.color, alpha);
   }
 
   const ratio = u.maxHp > 0 && Number.isFinite(u.hp / u.maxHp) ? u.hp / u.maxHp : 0;
+  // En la casilla inmediatamente inferior, la barra atravesaría los ojos del jefe.
+  const below = inFront && feet + 13 < BOARD_Y + 9 * TILE;
   drawBar(ctx, {
     x: Math.round(cx - BAR_W / 2),
-    y: Math.round(top - BAR_GAP),
+    y: below ? feet + 1 : Math.round(top - BAR_GAP),
     w: BAR_W,
     value: Math.max(0, Math.min(1, ratio)),
     color: u.side === "party" ? COLORS.hpParty : COLORS.hpEnemy,
@@ -237,10 +252,29 @@ function drawUnit(
 
   if (active && u.hp > 0) {
     const bob = still ? 0 : Math.floor(time * 4) % 2;
-    drawMarker(ctx, cx, Math.round(top - BAR_GAP - MARKER_GAP) - bob);
+    drawMarker(
+      ctx,
+      cx,
+      below ? feet + 11 + bob : Math.round(top - BAR_GAP - MARKER_GAP) - bob,
+      below,
+    );
   }
 
   return { cx, top };
+}
+
+function lateralOffset(m: Match, cell: Cell, boss: Cell | undefined): number {
+  if (!boss || cell.y !== boss.y) return 0;
+  const side = cell.x - boss.x;
+  const outer = cell.x + side;
+  if (
+    Math.abs(side) !== 1 ||
+    outer < m.board.left ||
+    outer >= m.board.left + m.board.width ||
+    m.units.some((u) => u.x === outer && u.y === cell.y)
+  )
+    return 0;
+  return side === 1 ? 5 : -3;
 }
 
 /**
@@ -272,24 +306,29 @@ export function drawUnits(
       order,
     };
   });
-  entries.sort((a, b) => a.cell.y - b.cell.y || a.order - b.order);
+  const boss = entries.find((e) => e.unit.id === "gran-troll");
+  entries.sort(
+    (a, b) => a.cell.y - b.cell.y || Number(b === boss) - Number(a === boss) || a.order - b.order,
+  );
 
   const laid = new Map<string, Laid>();
   const activeKey = m.order[0];
   for (const entry of entries) {
     const u = entry.unit;
+    const offset = u.side === "party" ? lateralOffset(m, entry.cell, boss?.cell) : 0;
     const sx = BOARD_X + (entry.cell.x - m.board.left) * TILE + TILE / 2;
     const sy = BOARD_Y + (entry.cell.y - m.board.top) * TILE + TILE;
     const pose = drawUnit(
       ctx,
       u,
       entry,
-      Math.round(sx),
+      Math.round(sx) + offset,
       Math.round(sy),
       t,
       still,
       impacts.find((impact) => impact.key === u.key),
       activeKey !== undefined && activeKey === u.key,
+      !!boss && Math.abs(entry.cell.x - boss.cell.x) < 1 && entry.cell.y === boss.cell.y + 1,
     );
     laid.set(u.key, pose);
   }
@@ -299,3 +338,19 @@ export function drawUnits(
     if (pose) drawHit(ctx, pose, entry.amount);
   }
 }
+
+/** El rostro del Troll ocupa la mitad superior; a sus pies puede haber otro actor. */
+drawUnits.focus = (ctx: CanvasRenderingContext2D, m: Match, cell: Cell): void => {
+  const target = m.units.find((u) => u.hp > 0 && u.x === cell.x && u.y === cell.y);
+  const boss = m.units.find((u) => u.id === "gran-troll");
+  const troll = target !== undefined && target === boss;
+  const offset = target?.side === "party" ? lateralOffset(m, cell, boss) : 0;
+  const x = BOARD_X + (cell.x - m.board.left) * TILE + offset;
+  const y = BOARD_Y + (cell.y - m.board.top) * TILE;
+  ctx.strokeStyle = "#ffe5a0";
+  if (troll && y > BOARD_Y) {
+    ctx.strokeRect(x - 2.5, y - TILE + 0.5, 15, 15);
+  } else {
+    ctx.strokeRect(x + 0.5, y + 0.5, 15, 15);
+  }
+};

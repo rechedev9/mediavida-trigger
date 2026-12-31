@@ -147,12 +147,17 @@ test("T62: la zona peligrosa usa trama punteada y al enfocar al atacante muestra
 
   drawWarnings(ctx, m, { x: 9, y: 6 });
 
-  // Zona en (5,4) -> pantalla (80,96): borde punteado y trama diagonal, sin esquinas sólidas.
+  // Zona (5,4)->(80,96) y (6,4)->(96,96): contorno discontinuo solo en el borde exterior.
   expect(hasRect(rects, 80, 96, 1, 1)).toBe(true);
-  expect(hasRect(rects, 81, 97, 1, 1)).toBe(true);
+  expect(hasRect(rects, 80, 97, 1, 1)).toBe(true);
+  expect(hasRect(rects, 96, 96, 1, 1)).toBe(true);
+  expect(hasRect(rects, 111, 111, 1, 1)).toBe(true);
+  // Sin trama diagonal ni borde en la arista compartida entre ambas casillas.
+  expect(hasRect(rects, 81, 97, 1, 1)).toBe(false);
+  expect(hasRect(rects, 95, 104, 1, 1)).toBe(false);
+  expect(hasRect(rects, 96, 104, 1, 1)).toBe(false);
   expect(hasRect(rects, 80, 96, 4, 1)).toBe(false);
   expect(hasRect(rects, 87, 103, 2, 2)).toBe(false);
-  expect(hasRect(rects, 96, 96, 1, 1)).toBe(true);
 
   // Icono de zona en (9,6) -> (144,128): rombo con píxel superior central.
   expect(hasRect(rects, 154, 129, 5, 5)).toBe(true);

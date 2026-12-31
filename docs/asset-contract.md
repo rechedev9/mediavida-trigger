@@ -46,6 +46,7 @@ The engine (`src/`) reads only what this file lists. The art pipeline (`art/`, `
 
 - Frame size free per enemy (16x16 up to 64x64; bosses up to 96x96), origin bottom center.
 - Tags: `idle` (2 frames), `attack` (2), `hurt` (1).
+- `bun scripts/build-art.ts enemies` exports both Gran Troll sheets. Map and ATB use `gran-troll` (64x64). The tactical board loads `gran-troll-tactical` (32x32, source `art/src/enemies/gran-troll-pose.ts`) and falls back to the original sheet if unavailable. Both use the same tags and bottom-center origin. Only `gran-troll` is an encounter ID.
 
 ## Tilesets: `public/assets/tiles/<set>.png|json`
 

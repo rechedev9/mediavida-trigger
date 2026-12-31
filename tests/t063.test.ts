@@ -194,13 +194,23 @@ test("T63: drawPath pinta disponibles, ruta activa, foco y pasos en x0 y32 con c
     { x: 38, y: 86, w: 4, h: 4 },
   ]);
 
-  // Ruta activa: casillas completas 16x16 de (3,2) y (4,2), sin el origen (2,2).
-  const route = rects.filter((r) => r.w === 16 && r.h === 16);
+  // Ruta activa: sendero de 2 px desde el origen (2,2) y anillo 6x6 en (3,2) y (4,2).
+  const route = rects.filter(
+    (r) => (r.w === 18 && r.h === 2) || (r.w === 6 && r.h === 1) || (r.w === 1 && r.h === 4),
+  );
   expect(route).toEqual([
-    { x: 48, y: 64, w: 16, h: 16 },
-    { x: 64, y: 64, w: 16, h: 16 },
+    { x: 39, y: 71, w: 18, h: 2 },
+    { x: 55, y: 71, w: 18, h: 2 },
+    { x: 53, y: 69, w: 6, h: 1 },
+    { x: 53, y: 74, w: 6, h: 1 },
+    { x: 53, y: 70, w: 1, h: 4 },
+    { x: 58, y: 70, w: 1, h: 4 },
+    { x: 69, y: 69, w: 6, h: 1 },
+    { x: 69, y: 74, w: 6, h: 1 },
+    { x: 69, y: 70, w: 1, h: 4 },
+    { x: 74, y: 70, w: 1, h: 4 },
   ]);
-  expect(rects.filter((r) => inCell(r, 32, 64))).toEqual([]);
+  expect(rects.filter((r) => inCell(r, 32, 64))).toEqual([{ x: 39, y: 71, w: 18, h: 2 }]);
 
   // Foco en el cursor (4,2): esquinas en L en x=64..79, y=64..79.
   expect(rects).toContainEqual({ x: 64, y: 64, w: 5, h: 1 });
@@ -238,12 +248,24 @@ test("T63: el tablero desplazado se normaliza a x=0, y=32 y la ruta no incluye e
     { x: 54, y: 86, w: 4, h: 4 },
     { x: 70, y: 86, w: 4, h: 4 },
   ]);
-  expect(rects.filter((r) => r.w === 16 && r.h === 16)).toEqual([
-    { x: 48, y: 80, w: 16, h: 16 },
-    { x: 64, y: 80, w: 16, h: 16 },
+  expect(
+    rects.filter(
+      (r) => (r.w === 18 && r.h === 2) || (r.w === 6 && r.h === 1) || (r.w === 1 && r.h === 4),
+    ),
+  ).toEqual([
+    { x: 39, y: 87, w: 18, h: 2 },
+    { x: 55, y: 87, w: 18, h: 2 },
+    { x: 53, y: 85, w: 6, h: 1 },
+    { x: 53, y: 90, w: 6, h: 1 },
+    { x: 53, y: 86, w: 1, h: 4 },
+    { x: 58, y: 86, w: 1, h: 4 },
+    { x: 69, y: 85, w: 6, h: 1 },
+    { x: 69, y: 90, w: 6, h: 1 },
+    { x: 69, y: 86, w: 1, h: 4 },
+    { x: 74, y: 86, w: 1, h: 4 },
   ]);
-  // El origen (9,4) -> pantalla (32,80) no se pinta.
-  expect(rects.filter((r) => inCell(r, 32, 80))).toEqual([]);
+  // El origen (9,4) -> (32,80): solo lo cruza el enlace, sin anillo ni punto.
+  expect(rects.filter((r) => inCell(r, 32, 80))).toEqual([{ x: 39, y: 87, w: 18, h: 2 }]);
   expect(rects).toContainEqual({ x: 64, y: 80, w: 5, h: 1 });
   expect(texts.some((t) => t.text === "Pasos: 2")).toBe(true);
 });
@@ -261,11 +283,19 @@ test("T63: rutas con origen o cursor inalcanzable no inventan trayecto y el foco
   ];
   const one = makeCtx();
   drawPath(one.ctx, m, { x: 3, y: 2 }, withOrigin);
-  expect(one.rects.filter((r) => r.w === 16 && r.h === 16)).toEqual([
-    { x: 48, y: 64, w: 16, h: 16 },
+  expect(
+    one.rects.filter(
+      (r) => (r.w === 18 && r.h === 2) || (r.w === 6 && r.h === 1) || (r.w === 1 && r.h === 4),
+    ),
+  ).toEqual([
+    { x: 39, y: 71, w: 18, h: 2 },
+    { x: 53, y: 69, w: 6, h: 1 },
+    { x: 53, y: 74, w: 6, h: 1 },
+    { x: 53, y: 70, w: 1, h: 4 },
+    { x: 58, y: 70, w: 1, h: 4 },
   ]);
   expect(one.rects.filter((r) => r.w === 4 && r.h === 4)).toEqual([{ x: 54, y: 70, w: 4, h: 4 }]);
-  expect(one.rects.filter((r) => inCell(r, 32, 64))).toEqual([]);
+  expect(one.rects.filter((r) => inCell(r, 32, 64))).toEqual([{ x: 39, y: 71, w: 18, h: 2 }]);
   expect(one.texts.some((t) => t.text === "Pasos: 0")).toBe(true);
 
   // Si el cursor está a mitad de una ruta, el trayecto activo es su prefijo.
@@ -278,15 +308,31 @@ test("T63: rutas con origen o cursor inalcanzable no inventan trayecto y el foco
     ],
   ];
   drawPath(partial.ctx, m, { x: 4, y: 2 }, longRoute);
-  expect(partial.rects.filter((r) => r.w === 16 && r.h === 16)).toEqual([
-    { x: 48, y: 64, w: 16, h: 16 },
-    { x: 64, y: 64, w: 16, h: 16 },
+  expect(
+    partial.rects.filter(
+      (r) => (r.w === 18 && r.h === 2) || (r.w === 6 && r.h === 1) || (r.w === 1 && r.h === 4),
+    ),
+  ).toEqual([
+    { x: 39, y: 71, w: 18, h: 2 },
+    { x: 55, y: 71, w: 18, h: 2 },
+    { x: 53, y: 69, w: 6, h: 1 },
+    { x: 53, y: 74, w: 6, h: 1 },
+    { x: 53, y: 70, w: 1, h: 4 },
+    { x: 58, y: 70, w: 1, h: 4 },
+    { x: 69, y: 69, w: 6, h: 1 },
+    { x: 69, y: 74, w: 6, h: 1 },
+    { x: 69, y: 70, w: 1, h: 4 },
+    { x: 74, y: 70, w: 1, h: 4 },
   ]);
 
   // Sobre una casilla no alcanzable no hay trayecto, pero el cursor y los pasos siguen.
   const outside = makeCtx();
   drawPath(outside.ctx, m, { x: 12, y: 8 }, withOrigin);
-  expect(outside.rects.filter((r) => r.w === 16 && r.h === 16)).toEqual([]);
+  expect(
+    outside.rects.filter(
+      (r) => (r.w === 18 && r.h === 2) || (r.w === 6 && r.h === 1) || (r.w === 1 && r.h === 4),
+    ),
+  ).toEqual([]);
   expect(outside.rects).toContainEqual({ x: 192, y: 160, w: 5, h: 1 });
   expect(outside.texts.some((t) => t.text === "Pasos: 0")).toBe(true);
 });
@@ -303,12 +349,24 @@ test("T63: integración con paths real muestra todas las casillas alcanzables y 
   // 12 casillas a distancia 1 o 2 en un tablero abierto: todas tienen su punto.
   expect(rects.filter((r) => r.w === 4 && r.h === 4)).toHaveLength(12);
   // Ruta activa hasta (9,4): (8,4) y (9,4), en pantalla x=128 y x=144, y=32+64=96.
-  expect(rects.filter((r) => r.w === 16 && r.h === 16)).toEqual([
-    { x: 128, y: 96, w: 16, h: 16 },
-    { x: 144, y: 96, w: 16, h: 16 },
+  expect(
+    rects.filter(
+      (r) => (r.w === 18 && r.h === 2) || (r.w === 6 && r.h === 1) || (r.w === 1 && r.h === 4),
+    ),
+  ).toEqual([
+    { x: 119, y: 103, w: 18, h: 2 },
+    { x: 135, y: 103, w: 18, h: 2 },
+    { x: 133, y: 101, w: 6, h: 1 },
+    { x: 133, y: 106, w: 6, h: 1 },
+    { x: 133, y: 102, w: 1, h: 4 },
+    { x: 138, y: 102, w: 1, h: 4 },
+    { x: 149, y: 101, w: 6, h: 1 },
+    { x: 149, y: 106, w: 6, h: 1 },
+    { x: 149, y: 102, w: 1, h: 4 },
+    { x: 154, y: 102, w: 1, h: 4 },
   ]);
-  // El origen (7,4) -> pantalla (112,96) queda fuera de puntos y trayecto.
-  expect(rects.filter((r) => inCell(r, 112, 96))).toEqual([]);
+  // El origen (7,4) -> pantalla (112,96): solo el enlace; sin anillo ni punto.
+  expect(rects.filter((r) => inCell(r, 112, 96))).toEqual([{ x: 119, y: 103, w: 18, h: 2 }]);
   expect(texts.some((t) => t.text === "Pasos: 2")).toBe(true);
   expect(actor.steps).toBe(2);
 });

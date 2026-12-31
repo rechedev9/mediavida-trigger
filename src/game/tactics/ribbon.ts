@@ -35,6 +35,8 @@ const ALIASES: Readonly<Record<string, string>> = {
 };
 
 type Entry = { unit: Unit; reserved: boolean };
+const needed = ({ unit, reserved }: Entry) =>
+  measureText(displayName(unit)) + TEXT_LEFT + (reserved ? 7 : 3);
 
 function liveOrder(m: Match): Entry[] {
   const byKey = new Map<string, Unit>();
@@ -117,6 +119,7 @@ function drawChip(
   const label = fitText(displayName(unit), maxText);
   if (label) {
     drawText(ctx, label, {
+      spoken: `${active ? "Turno" : next ? "Siguiente" : "En cola"}: ${unit.name}, ${unit.side === "party" ? "aliado" : "rival"}${reserved ? ", reserva activa" : ""}`,
       x: x + TEXT_LEFT,
       y: TEXT_Y,
       color: active ? COLORS.activeText : next ? COLORS.nextText : COLORS.idleText,
@@ -151,9 +154,27 @@ export function drawOrder(ctx: CanvasRenderingContext2D, m: Match): void {
   const extra = avail - (count - 1) * GAP - base * count;
   const accent = currentWindowTheme().tint;
 
+  // Ceder al actor el espacio sobrante de los nombres breves, sin acortar al siguiente.
+  const widths = Array.from({ length: count }, (_, i) => base + (i < extra ? 1 : 0));
+  const active = shown[0];
+  if (active) {
+    let width = widths[0] ?? base;
+    for (let i = shown.length - 1; i > 0 && width < needed(active); i--) {
+      const entry = shown[i];
+      if (!entry) continue;
+      const w = widths[i] ?? base;
+      const give = Math.min(
+        needed(active) - width,
+        Math.max(0, w - Math.max(MIN_CHIP, needed(entry))),
+      );
+      widths[i] = w - give;
+      width += give;
+    }
+    widths[0] = width;
+  }
   let x = PAD;
   for (let i = 0; i < count; i++) {
-    const w = base + (i < extra ? 1 : 0);
+    const w = widths[i] ?? base;
     if (i < shown.length) {
       const entry = shown[i];
       if (entry) drawChip(ctx, x, w, i, entry, accent);

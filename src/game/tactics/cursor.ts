@@ -8,7 +8,7 @@ const BOARD_Y = 32;
 const TILE = 16;
 
 const AVAILABLE_COLOR = "#5fd7ff";
-const ROUTE_COLOR = "rgba(255, 206, 84, 0.35)";
+const ROUTE_COLOR = "#ffb000";
 const FOCUS_COLOR = "#f8f8f8";
 const STEPS_COLOR = "#f8f8f8";
 
@@ -88,7 +88,7 @@ function activeRoute(paths: Cell[][], p: Cell): Cell[] {
 function drawFocus(ctx: CanvasRenderingContext2D, x: number, y: number, size: number): void {
   const arm = Math.min(5, size);
   ctx.fillStyle = FOCUS_COLOR;
-  // Esquinas en L: forma de foco distinta del relleno de ruta y del punto disponible.
+  // Esquinas en L: forma de foco distinta del sendero de ruta y del punto disponible.
   ctx.fillRect(x, y, arm, 1);
   ctx.fillRect(x, y, 1, arm);
   ctx.fillRect(x + size - arm, y, arm, 1);
@@ -99,28 +99,59 @@ function drawFocus(ctx: CanvasRenderingContext2D, x: number, y: number, size: nu
   ctx.fillRect(x + size - 1, y + size - arm, 1, arm);
 }
 
+function drawRoute(
+  ctx: CanvasRenderingContext2D,
+  board: Board,
+  route: Cell[],
+  origin: Cell | null,
+): void {
+  const cells = route.filter((cell) => !(origin && same(cell, origin)) && inside(board, cell));
+  if (cells.length === 0) return;
+  ctx.fillStyle = ROUTE_COLOR;
+  const trail: Cell[] = [];
+  if (origin && inside(board, origin)) trail.push({ x: origin.x, y: origin.y });
+  trail.push(...cells);
+  // Recorrido: sendero de 2 px desde la casilla de origen, unido entre pasos.
+  for (let i = 0; i < trail.length - 1; i++) {
+    const a = trail[i];
+    const b = trail[i + 1];
+    if (!a || !b) continue;
+    const ra = screenCell(board, a);
+    const rb = screenCell(board, b);
+    if (a.y === b.y && Math.abs(a.x - b.x) === 1) {
+      ctx.fillRect(Math.min(ra.x, rb.x) + 7, ra.y + 7, TILE + 2, 2);
+    } else if (a.x === b.x && Math.abs(a.y - b.y) === 1) {
+      ctx.fillRect(ra.x + 7, Math.min(ra.y, rb.y) + 7, 2, TILE + 2);
+    }
+  }
+  // Anillo 6x6 por casilla: rodea el punto disponible sin taparlo y deja
+  // visible un paso suelto aunque la cruz de ataque o la raya de entorno
+  // se dibujen encima en scene.ts.
+  for (const cell of cells) {
+    const r = screenCell(board, cell);
+    ctx.fillRect(r.x + 5, r.y + 5, 6, 1);
+    ctx.fillRect(r.x + 5, r.y + 10, 6, 1);
+    ctx.fillRect(r.x + 5, r.y + 6, 1, 4);
+    ctx.fillRect(r.x + 10, r.y + 6, 1, 4);
+  }
+}
+
 /**
  * Pinta sobre el tablero (origen x=0, y=32, casillas de 16 px en coordenadas
- * de pantalla) las casillas disponibles, la ruta activa hasta el cursor, el
- * foco en `p` y los pasos restantes del actor `order[0]`. Las rutas no pintan
- * la casilla de origen del actor.
+ * de pantalla) las casillas disponibles, el sendero activo hasta el cursor, el
+ * foco en `p` y los pasos restantes del actor `order[0]`. El sendero enlaza
+ * desde la casilla de origen del actor; el anillo no se dibuja sobre ella.
  */
 export function drawPath(ctx: CanvasRenderingContext2D, m: Match, p: Cell, paths: Cell[][]): void {
   const actor = activeUnit(m);
   const origin = actor ? { x: actor.x, y: actor.y } : null;
 
+  drawRoute(ctx, m.board, activeRoute(paths, p), origin);
+
   for (const cell of availableCells(paths, origin)) {
     const r = screenCell(m.board, cell);
     ctx.fillStyle = AVAILABLE_COLOR;
     ctx.fillRect(r.x + 6, r.y + 6, 4, 4);
-  }
-
-  for (const cell of activeRoute(paths, p)) {
-    if (origin && same(cell, origin)) continue;
-    if (!inside(m.board, cell)) continue;
-    const r = screenCell(m.board, cell);
-    ctx.fillStyle = ROUTE_COLOR;
-    ctx.fillRect(r.x, r.y, r.w, r.h);
   }
 
   const cursor = screenCell(m.board, p);

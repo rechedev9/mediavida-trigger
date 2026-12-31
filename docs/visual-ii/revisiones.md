@@ -1,0 +1,16 @@
+# Visual II · Revisiones independientes
+
+Base de comparación: `ecb5620`. [Plan de trabajo #146](https://github.com/rechedev9/mediavida-trigger/issues/146).
+Cada fila recoge el resultado de la revisión del ticket. La validación integrada de la LAN corresponde a V53 y la de campaña a V66.
+
+| Ticket     | Implementación / revisión | Resultado            | Evidencia y límites                                                                                                                                                         |
+| ---------- | ------------------------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| V44 · #147 | Astra / DeepSeek          | PASS tras corrección | [Dirección B](v44.md). Se incorporaron las fuentes y el script solicitados. El revisor reprodujo los 72 PNG.                                                                |
+| V46 · #149 | DeepSeek / Astra          | PASS                 | [Reflejos](v46.md). Sin cambios con el CRT apagado. Medir el coste de las máscaras en V66.                                                                                  |
+| V48 · #151 | Astra / DeepSeek          | PASS                 | Seis familias de dispositivos, 14 estados en la lámina de color y gris, foco en panel y F2. La prueba automática de siluetas cubre diez; el resto se comprobó en la lámina. |
+| V45 · #148 | Astra / DeepSeek          | PASS tras corrección | Pruebas añadidas para siete bancadas, cuatro asientos vacíos y el camino al registro. Reexportación idéntica de los cuatro recursos.                                        |
+| V51 · #154 | Astra / DeepSeek          | PASS tras corrección | Cinco pruebas nuevas: reserva fallida, cancelación, orden caducada y éxito con ambas preferencias de movimiento. 126 de daño y 4 PM por participante.                       |
+| V47 · #150 | Astra / DeepSeek          | PASS tras corrección | Hoja táctica de 32×32 independiente de la clásica de 64×64. Reexportación y carga alternativa verificadas por el revisor, además de barras y selección.                     |
+| V50 · #153 | Astra / DeepSeek          | PASS                 | La onda de Flame afecta solo al área anunciada. El aliado exterior permanece intacto y los tres fotogramas reducidos coinciden.                                             |
+| V52 · #155 | Astra / DeepSeek          | PASS                 | Cuatro temas y F2: daño base 44 y previsión 22/22/44. Las teclas de confirmación se verificaron por prueba automática.                                                      |
+| V49 · #152 | DeepSeek / Astra          | PASS tras corrección | El enlace y el anillo permanecen visibles bajo la cruz. La prueba comprueba los píxeles finales de la escena, con y sin movimiento reducido.                                |

@@ -81,7 +81,7 @@ const FLOOR: Board = {
 
 const FOCUS = "#f8f8f8";
 const AVAILABLE = "#5fd7ff";
-const ROUTE = "rgba(255, 206, 84, 0.35)";
+const ROUTE = "#ffb000";
 const DANGER_FILL = "rgba(255, 70, 70, 0.28)";
 const DANGER_EDGE = "#ff5a5a";
 const ALLY_MARK = "#ff4d4d";
@@ -264,8 +264,13 @@ test("T66: alcance, ruta, selección, amenaza y peligro se distinguen por su for
   expect(reachable.length).toBeGreaterThanOrEqual(2);
   expect(reachable.every((r) => r.w === 4 && r.h === 4)).toBe(true);
   const route = path.rects.filter((r) => r.fill === ROUTE);
-  expect(route.length).toBeGreaterThanOrEqual(1);
-  expect(route.every((r) => r.w === 16 && r.h === 16)).toBe(true);
+  expect(route).toEqual([
+    { x: 39, y: 71, w: 18, h: 2, fill: ROUTE, alpha: 1 },
+    { x: 53, y: 69, w: 6, h: 1, fill: ROUTE, alpha: 1 },
+    { x: 53, y: 74, w: 6, h: 1, fill: ROUTE, alpha: 1 },
+    { x: 53, y: 70, w: 1, h: 4, fill: ROUTE, alpha: 1 },
+    { x: 58, y: 70, w: 1, h: 4, fill: ROUTE, alpha: 1 },
+  ]);
   const focus = path.rects.filter((r) => r.fill === FOCUS);
   expect(focus).toHaveLength(8);
   expect(focus.every((r) => (r.w === 1 && r.h <= 5) || (r.h === 1 && r.w <= 5))).toBe(true);

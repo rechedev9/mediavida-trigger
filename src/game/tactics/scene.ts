@@ -8,7 +8,10 @@ import { attacks } from "./actions";
 import { drawUnits } from "./actors";
 import { finishTurn } from "./budget";
 import { drawPath, moveCursor } from "./cursor";
+import { drawDevices, deviceText } from "./device-icons";
+import { focusedDevice } from "./devices";
 import { enemyTurn, plan } from "./enemies";
+import { drawFlame, flameEffect } from "./flame-fx";
 import { drawHelp, HELP_PAGES } from "./help";
 import { attackPlan, deviceHint, exposure, partyRisk } from "./guidance";
 import { drawHistory, record } from "./history";
@@ -17,6 +20,7 @@ import { outcome } from "./outcome";
 import { paths, pathTo } from "./path";
 import { releaseInvalid } from "./reserve";
 import { drawOrder } from "./ribbon";
+import { hudRow, incomingRow, orderKeys } from "./turn-hud";
 import { type Cell, type Match, type Unit, type Order } from "./types";
 import { Walk } from "./walk";
 import { drawWarnings } from "./warnings";
@@ -40,6 +44,7 @@ import { trapped } from "./trap";
 import { interrupted } from "./speaker";
 import { isReported } from "./report";
 import { pan } from "./framing";
+import { drawQuotes, quoteEffect } from "./quote-fx";
 
 type Panel = "menu" | "move" | "orders" | "history" | "help" | "confirm";
 function line(ctx: CanvasRenderingContext2D, s: string, y: number, color?: string) {
@@ -76,8 +81,10 @@ export class TacticalScene implements Scene {
   private options: Order[] = [];
   private time = 0;
   private wait = 0;
+  private flame: ReturnType<typeof flameEffect>;
   private note = "";
   private impacts: { key: string; amount: number }[] = [];
+  private quotes: ReturnType<typeof quoteEffect>;
 
   constructor(m: Match, e: Encounter, backdrop: (ctx: CanvasRenderingContext2D) => void) {
     this.match = m;
@@ -257,6 +264,7 @@ export class TacticalScene implements Scene {
     }
     playSfx("confirm");
     this.animate(before);
+    this.quotes = quoteEffect(o, u, this.impacts);
     // Keep movement and bonus actions available; ending still requires confirmation.
     if (hadAction && !u.action && this.actor === u) {
       const end = this.options.findIndex((entry) => entry.label === "Fin de turno");
@@ -309,13 +317,16 @@ export class TacticalScene implements Scene {
             )
           : undefined;
       if (helper && !interrupted(m, u.key)) helper.reaction = false;
+      let resolved;
       if (!helper && !interrupted(m, u.key)) {
         if (intent) react(m, intent);
         enemyTurn(m, u);
+        resolved = intent;
       } else record(m, `${u.name}: ataque interrumpido`);
       finishTurn(m);
       if (u.id === "lagvos") invert(m);
       this.animate(before);
+      this.flame = flameEffect(m, u, resolved, this.impacts);
       return;
     }
     if (this.panel === "help" || this.panel === "history") {
@@ -442,20 +453,7 @@ export class TacticalScene implements Scene {
           drawText(ctx, "!", { x: x * 16 + 6, y: y * 16 + 36, color: "#ffac4a" });
       }
     if (p) drawWarnings(ctx, m, p, "areas");
-    for (const d of m.devices) {
-      if (d.kind === "table") continue;
-      const x = (d.x - m.board.left) * 16,
-        y = (d.y - m.board.top) * 16 + 32;
-      ctx.fillStyle = "#101329";
-      ctx.fillRect(x + 2, y + 2, 12, 12);
-      drawText(ctx, d.kind === "power" ? (d.on ? "+" : "-") : (d.kind[0]?.toUpperCase() ?? "?"), {
-        x: x + 8,
-        y: y + 4,
-        align: "center",
-        color: "#ffdc80",
-        spoken: "",
-      });
-    }
+    drawDevices(ctx, m);
     if (u && this.panel === "move" && !this.walk) {
       drawPath(ctx, m, this.cursor, this.routes);
       if (u.action)
@@ -483,25 +481,36 @@ export class TacticalScene implements Scene {
       this.walk && u
         ? { key: u.key, position: this.walk.position, anim: this.walk.anim }
         : undefined;
+    const flame = drawFlame(
+      ctx,
+      this.flame,
+      this.impacts,
+      this.wait,
+      game.state.settings.reducedMotion,
+    );
+    const hits = flame?.hits ?? this.impacts;
     drawUnits(
       ctx,
       m,
       game.state.settings.reducedMotion ? 0 : this.time,
+      flame?.pose ?? moving,
+      hits[0],
+      hits.slice(1),
+    );
+    drawQuotes(
+      ctx,
+      m,
+      this.quotes,
+      this.impacts,
+      this.wait,
+      game.state.settings.reducedMotion,
       moving,
-      this.impacts[0],
-      this.impacts.slice(1),
     );
     drawShelter(ctx, m);
     if (p) drawWarnings(ctx, m, p, "markers");
     drawDanger(ctx, m, [...blast(m), ...(o?.danger ?? [])]);
     if (o?.focus && this.panel === "orders") {
-      ctx.strokeStyle = "#ffe5a0";
-      ctx.strokeRect(
-        (o.focus.x - m.board.left) * 16 + 0.5,
-        (o.focus.y - m.board.top) * 16 + 32.5,
-        15,
-        15,
-      );
+      drawUnits.focus(ctx, m, o.focus);
     }
     ctx.restore();
     if (p) drawWarnings(ctx, m, p, "header");
@@ -517,46 +526,65 @@ export class TacticalScene implements Scene {
     const danger = path ? risks(m, u, path) : [];
     const end = this.panel === "menu" && o?.label === "Fin de turno";
     const guided = o && this.plan.destinations.has(o);
-    const actor = `${u.name}  ${u.hp}/${u.maxHp} PV  ${u.mp} PM  ${u.steps} ${u.steps === 1 ? "paso" : "pasos"}`;
-    const readyCombo = o?.combo && !o.disabled;
-    const top =
-      move && path
-        ? `${u.name}  Coste: ${path.length}  Restan: ${u.steps - path.length}/${u.steps}`
-        : end
-          ? `${u.name}${u.reserved ? " · Reserva activa" : ""} · Daño previsto`
-          : guided
-            ? "Fuera de alcance · Puedes moverte"
-            : o?.disabled
-              ? first?.split(". ")[0]
-              : readyCombo
-                ? o?.label.split(" · ")[1]
-                : second && first
-                  ? first
-                  : actor;
-    line(ctx, top ?? actor, 182);
+    const device =
+      move && !this.approach
+        ? focusedDevice(m, this.cursor)
+        : this.panel === "orders" || this.panel === "confirm"
+          ? focusedDevice(m, undefined, o)
+          : undefined;
+    const focus = device && deviceText(m, device);
+    const power = !move && device?.kind === "power" ? device : undefined;
+    const steps = path ? `Coste: ${path.length}  Restan: ${u.steps - path.length}/${u.steps}` : "";
+    const stats = `${u.hp}/${u.maxHp} PV  ${u.mp} PM  ${u.steps} ${u.steps === 1 ? "paso" : "pasos"}`;
+    const top = guided
+      ? "Fuera de alcance · Puedes moverte"
+      : o?.disabled
+        ? first?.split(". ")[0]
+        : o?.combo
+          ? o.label.split(" · ")[1]
+          : second && !end
+            ? first
+            : undefined;
+    const pm = first?.match(/\d+PM Rango \d+/)?.[0];
+    if (power && focus)
+      hudRow(
+        ctx,
+        182,
+        `${focus.split(":")[0]} · Flame y Rayo ${power.on ? "50%" : "100%"}`,
+        "1 acción",
+        `${focus}. ${first}`,
+      );
+    else if (focus) hudRow(ctx, 182, focus);
+    else if (move) hudRow(ctx, 182, u.name, steps || stats);
+    else if (top) {
+      const cost = pm && (!o?.combo || o.disabled) ? pm : "";
+      hudRow(ctx, 182, cost ? top.replace(cost, "").trim() : top, cost);
+    } else hudRow(ctx, 182, u.name, end && u.reserved ? "Reserva activa" : stats);
     const position = `${this.index + 1}/${this.options.length}`;
     const label = o?.label.split(" · ")[0] ?? "";
-    const selection = `< ${position}  ${label} >`;
-    const keys = o?.submenu ? "Z: ver" : o?.disabled ? "C: detalles" : "Z: usar  C: detalles";
-    const details = this.panel === "orders" && measureText(`${selection}  ${keys}`) <= 240;
-    line(
-      ctx,
-      move
-        ? this.approach
-          ? `${label.split(" > ")[0]} · Z: mover  X: volver`
-          : "Z: ir  X: volver  + ataque  _ entorno"
-        : details
-          ? `${selection}  ${keys}`
-          : selection,
-      194,
-      "#ffdf89",
-    );
+    const selection = `${position}  ${label}`;
+    const confirm = this.panel === "confirm";
+    if (move) {
+      const action = this.approach
+        ? label.split(" > ")[0]
+        : focus
+          ? steps || "Mover"
+          : "Mover  + ataque  _ entorno";
+      hudRow(
+        ctx,
+        194,
+        action ?? "Mover",
+        "Z: ir  X: volver",
+        !focus && !this.approach ? "Mover. Cruz: ataque. Raya: entorno." : action,
+      );
+    } else {
+      const keys = orderKeys(this.panel, o, !!guided, selection);
+      hudRow(ctx, 194, selection, keys, `Orden ${position}: ${label}`);
+    }
     const projected = path ? exposure(m, { ...u, ...this.cursor }) : 0;
     const attack =
       path && u.action ? this.plan.current.find((a) => a.from?.(this.cursor)) : undefined;
-    const opportunity = this.approach
-      ? ""
-      : (u.action && deviceHint(m, this.cursor)) || attack?.label.split(" > ")[0];
+    const opportunity = this.approach ? "" : attack?.label.split(" > ")[0];
     const exposed =
       move && !projected
         ? m.units.filter((v) => v !== u && v.side === "party" && v.hp > 0 && exposure(m, v) > 0)
@@ -568,7 +596,7 @@ export class TacticalScene implements Scene {
         ? `A salvo · ${exposed} ${exposed === 1 ? "aliado expuesto" : "aliados expuestos"}`
         : "Sin daño previsto";
     const hint = danger.length
-      ? `Riesgo: ${danger.map((v) => v.name).join(", ")}`
+      ? `${projected ? `${status} · ` : ""}Riesgo: ${danger.map((v) => v.name).join(", ")}`
       : move
         ? path
           ? this.approach && !this.approach.from?.(this.cursor)
@@ -576,19 +604,31 @@ export class TacticalScene implements Scene {
             : `${status}${opportunity ? ` · ${opportunity}` : ""}`
           : "Destino fuera de alcance"
         : guided
-          ? "Z: ver posición   X: volver"
+          ? "Elige desde dónde atacar · X: volver"
           : o?.future
-            ? "Z: requisitos   X: volver"
+            ? "Consulta niveles y compañeros · X: volver"
             : o?.disabled
-              ? "No disponible · C: detalles · X: volver"
-              : (second ?? first ?? "").replace("Aliados: a salvo", "Sin fuego amigo");
-    line(
-      ctx,
-      this.panel === "confirm"
-        ? `Z: sí X: no  ${warning(m, o?.danger ?? [])}`
-        : this.note.split("\n")[0] || hint,
-      206,
-    );
+              ? focus
+                ? (first ?? "No disponible")
+                : "No disponible · X: volver"
+              : (second ?? first ?? "")
+                  .replace("Aliados: a salvo", "Sin fuego amigo")
+                  .replace(/^Z: mover  /, "");
+    if (confirm) hudRow(ctx, 206, warning(m, o?.danger ?? []), "", undefined, true);
+    else if (end || power) {
+      const forecast = incomingRow(m, power);
+      hudRow(ctx, 206, forecast.text, "", forecast.spoken, forecast.risk);
+    } else {
+      const message = this.note.split("\n")[0] || hint;
+      hudRow(
+        ctx,
+        206,
+        message,
+        "",
+        message,
+        !!(danger.length || projected || (path && exposed) || (!move && o?.danger?.length)),
+      );
+    }
     if (this.panel === "history") drawHistory(ctx, m);
     if (this.panel === "help") drawHelp(ctx, this.page);
     if (this.details && o) {

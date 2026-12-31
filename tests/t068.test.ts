@@ -225,9 +225,9 @@ test("T68: dibuja los sprites reales en el tablero x0 y32 de 16x9 casillas de 16
   expect(rec.texts).toEqual([]);
 });
 
-test("T68: los jefes reales se reducen para caber y los sprites normales conservan su tamaño", () => {
-  const cases: { id: string; w: number; h: number; reduce: boolean }[] = [
-    { id: "gran-troll", w: 64, h: 64, reduce: true },
+test("T68: se conserva el tamaño nativo hasta 32×32 y se reducen los jefes mayores", () => {
+  const cases: { id: string; sheet?: string; w: number; h: number; reduce: boolean }[] = [
+    { id: "gran-troll", sheet: "gran-troll-tactical", w: 32, h: 32, reduce: false },
     { id: "banhammer", w: 64, h: 72, reduce: true },
     { id: "ia-suprema", w: 80, h: 80, reduce: true },
     { id: "lagvos", w: 96, h: 96, reduce: true },
@@ -237,7 +237,7 @@ test("T68: los jefes reales se reducen para caber y los sprites normales conserv
   for (const c of cases) {
     const foe = unit("e0", c.id, "enemy", { x: LEFT + 5, y: TOP + 4 });
     const rec = render(match([foe]), 0);
-    const call = imageOf(rec, `enemies/${c.id}`);
+    const call = imageOf(rec, `enemies/${c.sheet ?? c.id}`);
     expect(call.sw).toBe(c.w);
     expect(call.sh).toBe(c.h);
     expect(call.dw).toBeGreaterThan(0);
@@ -252,11 +252,43 @@ test("T68: los jefes reales se reducen para caber y los sprites normales conserv
       expect(call.dh).toBe(c.h);
     }
     expect(Math.abs(call.dw / call.dh - c.w / c.h)).toBeLessThan(0.06);
+    expect(call.dx + call.dw / 2).toBe(5 * 16 + 8);
     expect(call.dy + call.dh).toBe(32 + 4 * 16 + 16);
     if (c.id === "banhammer") expect({ dw: call.dw, dh: call.dh }).toEqual({ dw: 28, dh: 32 });
     if (c.id === "lagvos" || c.id === "ia-suprema") {
       expect({ dw: call.dw, dh: call.dh }).toEqual({ dw: 32, dh: 32 });
     }
+  }
+});
+
+test("T68: sin PNG o JSON táctico usa la hoja clásica con el mismo anclaje", () => {
+  const id = "enemies/gran-troll-tactical";
+  const native = sheet(id);
+  const foe = unit("e0", "gran-troll", "enemy", { x: LEFT + 5, y: TOP + 4 });
+  try {
+    sheets.delete(id);
+    for (const missing of ["png", "json"]) {
+      // Sin metadatos el cargador interpreta toda la tira como un único fotograma.
+      if (missing === "json") {
+        sheets.set(id, {
+          ...native,
+          w: 160,
+          frames: [{ x: 0, y: 0, w: 160, h: 32 }],
+          tags: new Map(),
+        });
+      }
+      const rec = render(match([foe]), 0);
+      expect(imageOf(rec, "enemies/gran-troll")).toMatchObject({
+        sw: 64,
+        sh: 64,
+        dw: 32,
+        dh: 32,
+        dx: 72,
+        dy: 80,
+      });
+    }
+  } finally {
+    sheets.set(id, native);
   }
 });
 

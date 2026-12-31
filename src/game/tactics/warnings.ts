@@ -71,21 +71,46 @@ function drawDirectMarker(ctx: CanvasRenderingContext2D, cx: number, cy: number)
   ctx.fillRect(cx + 10, cy + 7, 1, 2);
 }
 
-function drawAreaCell(ctx: CanvasRenderingContext2D, cx: number, cy: number): void {
+/**
+ * Contorno discontinuo de la zona: solo el borde de la unión de casillas.
+ * Sin trama interior para no competir con la alfombra naranja.
+ */
+function drawAreaContour(ctx: CanvasRenderingContext2D, m: Match, cells: Cell[]): void {
+  const visible = new Map<string, Cell>();
+  for (const cell of cells) {
+    if (!insideBoard(m, cell)) continue;
+    visible.set(`${cell.x},${cell.y}`, cell);
+  }
+  if (visible.size === 0) return;
+  const has = (x: number, y: number) => visible.has(`${x},${y}`);
   ctx.fillStyle = AREA_COLOR;
-  // Borde punteado y trama diagonal: legible en gris y distinto del objetivo directo.
-  for (let i = 0; i < CELL_SIZE; i += 4) {
-    ctx.fillRect(cx + i, cy, 1, 1);
-    ctx.fillRect(cx + i, cy + 15, 1, 1);
-  }
-  for (let i = 2; i < CELL_SIZE; i += 4) {
-    ctx.fillRect(cx, cy + i, 1, 1);
-    ctx.fillRect(cx + 15, cy + i, 1, 1);
-  }
-  for (let k = 2; k <= 26; k += 4) {
-    for (let px = 1; px < 15; px += 2) {
-      const py = k - px;
-      if (py >= 1 && py < 15) ctx.fillRect(cx + px, cy + py, 1, 1);
+  for (const cell of visible.values()) {
+    const { x, y } = cellOrigin(m, cell);
+    const top = !has(cell.x, cell.y - 1);
+    const bottom = !has(cell.x, cell.y + 1);
+    const left = !has(cell.x - 1, cell.y);
+    const right = !has(cell.x + 1, cell.y);
+    if (top) {
+      for (let i = 0; i < CELL_SIZE; i++) if (((x + i) & 3) < 2) ctx.fillRect(x + i, y, 1, 1);
+      ctx.fillRect(x, y, 1, 1);
+      ctx.fillRect(x + CELL_SIZE - 1, y, 1, 1);
+    }
+    if (bottom) {
+      const by = y + CELL_SIZE - 1;
+      for (let i = 0; i < CELL_SIZE; i++) if (((x + i) & 3) < 2) ctx.fillRect(x + i, by, 1, 1);
+      ctx.fillRect(x, by, 1, 1);
+      ctx.fillRect(x + CELL_SIZE - 1, by, 1, 1);
+    }
+    if (left) {
+      for (let i = 0; i < CELL_SIZE; i++) if (((y + i) & 3) < 2) ctx.fillRect(x, y + i, 1, 1);
+      ctx.fillRect(x, y, 1, 1);
+      ctx.fillRect(x, y + CELL_SIZE - 1, 1, 1);
+    }
+    if (right) {
+      const rx = x + CELL_SIZE - 1;
+      for (let i = 0; i < CELL_SIZE; i++) if (((y + i) & 3) < 2) ctx.fillRect(rx, y + i, 1, 1);
+      ctx.fillRect(rx, y, 1, 1);
+      ctx.fillRect(rx, y + CELL_SIZE - 1, 1, 1);
     }
   }
 }
@@ -171,11 +196,7 @@ export function drawWarnings(
   if (layer !== "header")
     for (const w of warnings) {
       if (w.area && layer !== "markers") {
-        for (const cell of w.intent.cells) {
-          if (!insideBoard(m, cell)) continue;
-          const { x, y } = cellOrigin(m, cell);
-          drawAreaCell(ctx, x, y);
-        }
+        drawAreaContour(ctx, m, w.intent.cells);
       } else if (!w.area && w.target && layer !== "areas") {
         const { x, y } = cellOrigin(m, w.target);
         drawDirectMarker(ctx, x, y);
