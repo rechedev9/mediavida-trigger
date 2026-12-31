@@ -2,7 +2,19 @@
 
 ## Segunda fase
 
+- **V54 · #157 — Astra / DeepSeek · PASS tras corrección.** Se retiraron cinco losas sobre el empedrado. La prueba comprueba la superficie completa de cada losa. Tute, la vitrina y el héroe se distinguen con cartel y bajo las copas.
+
+- **V55 · #158 — DeepSeek / Astra · PASS tras corrección.** Los reflejos se limitan al agua. Once pruebas verifican los límites del puesto, la protección de los NPC y el movimiento de cada región en ambas rutas.
+
+- **V56 · #159 — Astra / DeepSeek · PASS.** Papeletas y salida visibles en gris. La chimenea queda fija con movimiento reducido; persiste la animación previa de otros tiles.
+
 - **V57 · #160 — Astra / DeepSeek · PASS.** Siete estados, cuatro rutas y cinco siluetas de terminal. El jefe oculta parcialmente la terminal norte de columna 14, como en la base. El repetidor de entrada muestra su estado. Las 13 pruebas de la sala y sus variantes pasaron.
+
+- **V59 · #162 — Astra / DeepSeek · PASS.** Cinco motivos en el CRT y el suelo para las cuatro rutas y el legado. La flecha se detiene con movimiento reducido. El hexágono del suelo es transitable, aunque puede parecer un panel sólido.
+
+- **V60 · #163 — Astra / DeepSeek · PASS tras corrección.** Cinco poses nuevas por compañero, con cansancio por debajo de un cuarto de PV. Los siete juegos de recursos coinciden con la exportación. La prueba V19 comprueba 489 cuadros y conserva las exigencias de los NPC.
+
+- **V64 · #167 — Astra / DeepSeek · PASS tras corrección.** Cámara y control coinciden en ida, vuelta y omisión. El corte reducido y la omisión se comprobaron por prueba automática. Las simulaciones de retorno ahora avanzan el reloj de la transición y lo restauran al terminar.
 
 ## Referencia de la LAN
 

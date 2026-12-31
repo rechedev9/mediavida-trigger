@@ -1,6 +1,7 @@
 import type { MapDef } from "../data/map-types";
 import { timeline } from "../data/timeline";
 import { TILE } from "../engine/tilemap";
+import { drawOroBridge } from "./oro-bridge";
 import type { GameState } from "./state";
 
 // Paleta de la Edad de Oro (art/src/tiles/oro.ts), sin colores nuevos.
@@ -31,7 +32,7 @@ function isFence(map: MapDef, x: number, y: number): boolean {
   return map.legend[map.ground[y]?.[x] ?? ""]?.tile === "fence";
 }
 
-function drawCopy(ctx: CanvasRenderingContext2D, ox: number, oy: number) {
+function drawCopy(ctx: CanvasRenderingContext2D, ox: number, oy: number, frame: number) {
   const px = (x: number, y: number, w: number, h: number, color: string) => {
     ctx.fillStyle = color;
     ctx.fillRect(ox + x, oy + y, w, h);
@@ -89,6 +90,19 @@ function drawCopy(ctx: CanvasRenderingContext2D, ox: number, oy: number) {
   px(39, 5, 6, 4, DARK);
   px(40, 6, 4, 2, BLUE);
   px(41, 6, 2, 1, SHINE);
+
+  // Actividad del puesto de archivo: la etiqueta avanza por la ranura y parpadean
+  // los pilotos de copia. En movimiento reducido (frame 0) quedan fijos y visibles.
+  const slide = ((frame % 4) + 4) % 4;
+  px(21 + slide, 9, 4, 1, PAPER);
+  px(24 + slide, 9, 1, 1, SHINE);
+  if (frame % 2 === 0) {
+    px(26, 8, 2, 1, RED);
+    px(41, 12, 1, 1, RED);
+  } else {
+    px(26, 8, 2, 1, SHINE);
+    px(41, 12, 1, 1, SHINE);
+  }
 }
 
 function drawTrace(ctx: CanvasRenderingContext2D, ox: number, oy: number, phase: number) {
@@ -145,13 +159,20 @@ function drawTrace(ctx: CanvasRenderingContext2D, ox: number, oy: number, phase:
   px(33, 2, 1, 1, BLUE_DARK);
   px(31, 4, 1, 1, BLUE_DARK);
 
-  // Medidor de señal junto a la bobina.
+  // Medidor de señal junto a la bobina: barras discretas que suben y reinician.
   px(36, 1, 9, 5, DARK);
   px(37, 2, 7, 3, PAPER);
-  px(37, 2, 4, 2, BLUE_DARK);
-  px(38, 3, 2, 1, BLUE);
-  px(42, 2, 1, 1, RED);
+  const bars = 1 + (((phase % 3) + 3) % 3);
+  for (let i = 0; i < 3; i++) {
+    px(38 + i * 2, 2, 1, 2, i < bars ? BLUE : DEEP);
+    px(38 + i * 2, 2, 1, 1, i < bars ? SHINE : BLUE_DARK);
+  }
   px(42, 4, 1, 1, DEEP);
+  px(42, 2, 1, 1, RED);
+
+  // Sonda emitiendo hacia hda: uno, dos o tres pulsos según el instante.
+  const waves = (((phase % 3) + 3) % 3) + 1;
+  for (let i = 0; i < waves; i++) px(6 + i, i, 2, 1, i === 0 ? SHINE : BLUE);
 
   // Pulso del cable: un único brillo que avanza; con movimiento reducido queda fijo.
   const points: readonly [number, number][] = [
@@ -176,6 +197,7 @@ export function drawArchive(
   if (map.id !== "oro") return;
   const route = timeline(s);
   if (route !== "copy" && route !== "trace") return;
+  drawOroBridge(ctx, map, s, cx, cy, t);
   const reader = findTile(map, "disk-reader");
   if (!reader) return;
   let anchor = reader.x + 1;
@@ -184,9 +206,8 @@ export function drawArchive(
   if (!isFence(map, anchor + 1, reader.y) || !isFence(map, anchor + 2, reader.y)) return;
   const ox = anchor * TILE - cx;
   const oy = reader.y * TILE - cy;
-  if (route === "copy") drawCopy(ctx, ox, oy);
-  else {
-    const still = s.settings.reducedMotion;
-    drawTrace(ctx, ox, oy, still ? 0 : Math.floor(t / 0.4));
-  }
+  const still = s.settings.reducedMotion;
+  const frame = still ? 0 : Math.floor(t / 0.4);
+  if (route === "copy") drawCopy(ctx, ox, oy, frame);
+  else drawTrace(ctx, ox, oy, frame);
 }
