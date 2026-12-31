@@ -3,7 +3,7 @@ import { itemDef } from "../data/items";
 import { drawText, drawWindow } from "../engine/gfx";
 import type { Scene } from "../engine/scene";
 import { game } from "./game";
-import { addItem } from "./state";
+import { addItem } from "./inventory";
 import { ListMenu } from "./ui";
 
 export class ShopScene implements Scene {

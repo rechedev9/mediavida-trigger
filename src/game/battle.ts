@@ -21,10 +21,13 @@ import {
   tickAtb,
 } from "./combat";
 import { say } from "./dialogue";
-import { game } from "./game";
+import { game, reducedMotion } from "./game";
+import { drawBossIntro } from "./boss-intro";
+import { drawBanhammerBackdrop } from "./mafia-art";
 import type { Encounter } from "./script-api";
 import { drawActor, drawFx } from "./sprites";
-import { activeIds, addItem, type MemberState } from "./state";
+import { addItem } from "./inventory";
+import { activeIds, type MemberState } from "./state";
 import { drawCursor, ListMenu } from "./ui";
 
 type Fighter = {
@@ -63,7 +66,12 @@ type Action =
   | { kind: "item"; actor: Fighter; item: ItemDef; target: Fighter }
   | { kind: "enemy"; actor: Fighter; attack: EnemyAttack };
 
-type TechOption = { tech: TechDef; partners: Fighter[]; enabled: boolean };
+type TechOption = {
+  tech: TechDef;
+  partners: Fighter[];
+  readonly enabled: boolean;
+  readonly reason: string;
+};
 
 type Pending =
   | { kind: "attack" }
@@ -72,8 +80,286 @@ type Pending =
 
 type Ui = "idle" | "command" | "techs" | "items" | "target";
 
-type Popup = { x: number; y: number; text: string; color: string; t: number };
+const POPUP_RISE = 10;
+const POPUP_TOP = 30 + POPUP_RISE;
+const POPUP_BOTTOM = 164 - LINE_H - 1;
+const POPUP_GAP = 1;
+const POPUP_HEIGHT = POPUP_RISE + LINE_H + 2;
+const DEFEAT_WAIT = 1.2;
+const DEFEAT_FADE_START = 0.7;
+type Popup = { x: number; y: number; width: number; text: string; color: string; t: number };
 type Fx = { id: FxId; x: number; y: number; t: number };
+type Box = { left: number; right: number; top: number; bottom: number };
+
+function spriteBox(f: Fighter): Box {
+  const [w, h] = f.side === "enemy" ? f.size : [16, 32];
+  return { left: f.x - w / 2, right: f.x + w / 2, top: f.y - h, bottom: f.y };
+}
+
+function boxGap(a: Box, b: Box): number {
+  return (
+    Math.max(b.left - a.right, a.left - b.right, 0) +
+    Math.max(b.top - a.bottom, a.top - b.bottom, 0)
+  );
+}
+
+function popupTexts(text: string): string[] {
+  const short = text.replace(/^Crítico /, "Crit. ");
+  return short === text ? [text] : [text, short];
+}
+
+/** Light enough to stand out from PV, PM and ATB in every window theme. */
+export const GUARD_COLOR = "#88e8c0";
+
+/** Pixel shield: a shape cue in addition to colour, never drawn over a value. */
+function drawGuardBadge(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+  ctx.fillStyle = GUARD_COLOR;
+  ctx.fillRect(x + 1, y, 3, 1);
+  ctx.fillRect(x, y + 1, 5, 3);
+  ctx.fillRect(x + 1, y + 4, 3, 1);
+  ctx.fillRect(x + 2, y + 5, 1, 1);
+}
+
+export const HUCHA_FX_COLOR = "#f8e858";
+export const DELTA_FX_COLOR = "#78e0f8";
+
+type ComboKind = "hucha" | "delta";
+type Point = { x: number; y: number };
+type ComboCue = {
+  kind: ComboKind;
+  t: number;
+  total: number;
+  users: Fighter[];
+  targets: Fighter[];
+  points: Point[];
+  strike: Point[];
+  moved: boolean;
+};
+
+const COMBO_PREP = 0.35;
+const COMBO_STEP = 0.08;
+const COMBO_RETURN = 0.3;
+const COMBO_PREP_MOVE = 0.22;
+const COMBO_STRIKE_MOVE = 0.08;
+const FIELD_LEFT = 10;
+const FIELD_RIGHT = SCREEN_W - 10;
+const FIELD_TOP = 56;
+const FIELD_BOTTOM = 158;
+const FX_DARK = "#181020";
+
+function clamp(v: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, v));
+}
+
+function clampPoint(p: Point): Point {
+  return { x: clamp(p.x, FIELD_LEFT, FIELD_RIGHT), y: clamp(p.y, FIELD_TOP, FIELD_BOTTOM) };
+}
+
+function handPoint(p: Point): Point {
+  return { x: clamp(p.x, 6, SCREEN_W - 6), y: clamp(p.y - 13, 24, FIELD_BOTTOM) };
+}
+
+/** Keeps a shaped burst inside the canvas with a radius + 1 margin on both axes. */
+function limitEffectPoint(p: Point, radius: number): Point {
+  const margin = radius + 1;
+  return {
+    x: clamp(p.x, margin, SCREEN_W - 1 - margin),
+    y: clamp(p.y, margin, SCREEN_H - 1 - margin),
+  };
+}
+
+function fighterCenter(f: Fighter): Point {
+  return {
+    x: clamp(f.homeX, 8, SCREEN_W - 8),
+    y: clamp(f.homeY - f.size[1] / 2, 34, FIELD_BOTTOM),
+  };
+}
+
+/** Hucha Eléctrica flanks the target left/right; at a screen edge the flank closes in above/below. */
+function flankPoint(target: Fighter, side: -1 | 1): Point {
+  const halfW = target.size[0] / 2;
+  const x = target.homeX + side * (halfW + 9);
+  const y = target.homeY;
+  if (x >= FIELD_LEFT && x <= FIELD_RIGHT) return clampPoint({ x, y });
+  const altX = clamp(x, FIELD_LEFT, FIELD_RIGHT);
+  const altY = target.homeY + side * (target.size[1] / 2 + 6);
+  const safeY = altY >= FIELD_TOP && altY <= FIELD_BOTTOM ? altY : y;
+  return clampPoint({ x: altX, y: safeY });
+}
+
+/** Delta MV forms an upright triangle on the party side, anchored on their real slots. */
+function deltaPoints(users: Fighter[]): Point[] {
+  const n = Math.max(1, users.length);
+  const meanX = users.reduce((s, u) => s + u.homeX, 0) / n;
+  const meanY = users.reduce((s, u) => s + u.homeY, 0) / n;
+  const cx = clamp(meanX, FIELD_LEFT + 34, FIELD_RIGHT - 34);
+  const cy = clamp(meanY, FIELD_TOP + 36, FIELD_BOTTOM - 20);
+  const apex = { x: cx, y: cy - 36 };
+  const left = { x: cx - 34, y: cy + 20 };
+  const right = { x: cx + 34, y: cy + 20 };
+  return users.map((u) => {
+    if (u.id === "stiles") return apex;
+    if (u.id === "tute07011988") return right;
+    return left;
+  });
+}
+
+function pixelLine(ctx: CanvasRenderingContext2D, a: Point, b: Point, size: number): void {
+  let x = Math.round(a.x);
+  let y = Math.round(a.y);
+  const x1 = Math.round(b.x);
+  const y1 = Math.round(b.y);
+  const dx = Math.abs(x1 - x);
+  const dy = -Math.abs(y1 - y);
+  const sx = x < x1 ? 1 : -1;
+  const sy = y < y1 ? 1 : -1;
+  let err = dx + dy;
+  const steps = Math.abs(x1 - Math.round(a.x)) + Math.abs(y1 - Math.round(a.y)) + 1;
+  const half = Math.floor(size / 2);
+  for (let i = 0; i < steps; i++) {
+    ctx.fillRect(x - half, y - half, size, size);
+    if (x === x1 && y === y1) break;
+    const e2 = 2 * err;
+    if (e2 >= dy) {
+      err += dy;
+      x += sx;
+    }
+    if (e2 <= dx) {
+      err += dx;
+      y += sy;
+    }
+  }
+}
+
+function pixelBolt(
+  ctx: CanvasRenderingContext2D,
+  a: Point,
+  b: Point,
+  o: { phase: number; amp: number; color: string; width: number },
+): void {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const nx = -dy / len;
+  const ny = dx / len;
+  const segments = Math.max(2, Math.min(6, Math.round(len / 26)));
+  const pts: Point[] = [a];
+  for (let i = 1; i < segments; i++) {
+    const k = i / segments;
+    const wobble = (i % 2 === 0 ? -1 : 1) * o.amp * (0.65 + 0.35 * Math.sin(i * 1.7 + o.phase));
+    pts.push({ x: a.x + dx * k + nx * wobble, y: a.y + dy * k + ny * wobble });
+  }
+  pts.push(b);
+  for (const [i, p] of pts.entries()) {
+    const prev = pts[i - 1];
+    if (!prev) continue;
+    ctx.fillStyle = FX_DARK;
+    pixelLine(ctx, prev, p, o.width + 2);
+  }
+  for (const [i, p] of pts.entries()) {
+    const prev = pts[i - 1];
+    if (!prev) continue;
+    ctx.fillStyle = o.color;
+    pixelLine(ctx, prev, p, o.width);
+  }
+}
+
+function drawNode(ctx: CanvasRenderingContext2D, p: Point, radius: number, color: string): void {
+  const x = Math.round(p.x);
+  const y = Math.round(p.y);
+  const r = Math.max(1, Math.round(radius));
+  ctx.fillStyle = FX_DARK;
+  ctx.fillRect(x - r - 1, y - r - 1, r * 2 + 3, r * 2 + 3);
+  ctx.fillStyle = color;
+  ctx.fillRect(x - r, y - r, r * 2 + 1, r * 2 + 1);
+  ctx.fillStyle = "#f8f8f8";
+  ctx.fillRect(x, y, 1, 1);
+}
+
+function drawChevron(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  dir: -1 | 1,
+  size: number,
+  color: string,
+): void {
+  const px = Math.round(x);
+  const py = Math.round(y);
+  const a = { x: px, y: py - size };
+  const tip = { x: px + dir * size, y: py };
+  const b = { x: px, y: py + size };
+  ctx.fillStyle = FX_DARK;
+  pixelLine(ctx, a, tip, 3);
+  pixelLine(ctx, tip, b, 3);
+  ctx.fillStyle = color;
+  pixelLine(ctx, a, tip, 1);
+  pixelLine(ctx, tip, b, 1);
+}
+
+function drawBurst(
+  ctx: CanvasRenderingContext2D,
+  p: Point,
+  r: number,
+  color: string,
+  vertical = 1,
+): void {
+  const x = Math.round(p.x);
+  const y = Math.round(p.y);
+  const h = Math.max(1, Math.round(r * vertical));
+  ctx.fillStyle = FX_DARK;
+  ctx.fillRect(x - r - 1, y - 1, r * 2 + 3, 3);
+  ctx.fillRect(x - 1, y - h - 1, 3, h * 2 + 3);
+  ctx.fillStyle = color;
+  ctx.fillRect(x - r, y, r * 2 + 1, 1);
+  ctx.fillRect(x, y - h, 1, h * 2 + 1);
+  ctx.fillStyle = "#f8f8f8";
+  ctx.fillRect(x, y, 1, 1);
+}
+
+function triangleEdges(verts: Point[]): [Point, Point][] {
+  const out: [Point, Point][] = [];
+  for (let i = 0; i < verts.length; i++) {
+    const a = verts[i];
+    const b = verts[(i + 1) % verts.length];
+    if (a && b) out.push([a, b]);
+  }
+  return out;
+}
+
+function partialTriangle(verts: Point[], p: number): [Point, Point][] {
+  const edges = triangleEdges(verts);
+  let total = 0;
+  for (const [a, b] of edges) total += Math.hypot(b.x - a.x, b.y - a.y);
+  let left = total * clamp(p, 0, 1);
+  const out: [Point, Point][] = [];
+  for (const [a, b] of edges) {
+    if (left <= 0) break;
+    const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const k = Math.min(1, left / len);
+    out.push([a, { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k }]);
+    left -= len;
+  }
+  return out;
+}
+
+function drawTriangleMark(ctx: CanvasRenderingContext2D, p: Point, r: number, color: string): void {
+  const x = Math.round(p.x);
+  const y = Math.round(p.y);
+  const pts = [
+    { x, y: y - r },
+    { x: x - r, y: y + r },
+    { x: x + r, y: y + r },
+  ];
+  for (const [a, b] of triangleEdges(pts)) {
+    ctx.fillStyle = FX_DARK;
+    pixelLine(ctx, a, b, 3);
+  }
+  for (const [a, b] of triangleEdges(pts)) {
+    ctx.fillStyle = color;
+    pixelLine(ctx, a, b, 1);
+  }
+}
 
 const PARTY_SLOTS: [number, number][] = [
   [196, 112],
@@ -117,6 +403,8 @@ export class BattleScene implements Scene {
   private busy = false;
   private phase: "intro" | "run" | "end" = "intro";
   private phaseT = 0;
+  private defeated = false;
+  private defeatFade = 0;
   private ui: Ui = "idle";
   private actor: Fighter | null = null;
   private command = new ListMenu([{ label: "Atacar" }, { label: "Técnica" }, { label: "Objeto" }], {
@@ -132,6 +420,7 @@ export class BattleScene implements Scene {
   private caption = "";
   private popups: Popup[] = [];
   private effects: Fx[] = [];
+  private comboFx: ComboCue | null = null;
   private escapeT = 0;
   private t = 0;
   private readonly encounter: Encounter;
@@ -383,7 +672,9 @@ export class BattleScene implements Scene {
       this.techOptions.map((o) => ({
         label: o.tech.users.length > 1 ? `${o.tech.name}*` : o.tech.name,
         right: String(o.tech.mp),
-        enabled: o.enabled,
+        get enabled() {
+          return o.enabled;
+        },
       })),
       { rows: 4 },
     );
@@ -391,26 +682,48 @@ export class BattleScene implements Scene {
   }
 
   private techsFor(actor: Fighter): TechOption[] {
-    const def = memberDef(actor.id);
-    const singles = def.techs
-      .filter((t) => t.level <= actor.level)
-      .map((t) => techDef(t.id))
-      .filter((t): t is TechDef => t !== null)
-      .map((tech) => ({ tech, partners: [], enabled: actor.mp >= tech.mp }));
-    const combos: TechOption[] = [];
-    for (const tech of comboTechs()) {
-      if (!tech.users.includes(actor.id)) continue;
-      const users = tech.users.map((id) => this.party.find((f) => f.id === id));
-      const present = users.filter((u): u is Fighter => u !== undefined);
-      if (present.length !== tech.users.length) continue;
-      if (present.some((u) => u.level < tech.minLevel)) continue;
-      const partners = present.filter((u) => u !== actor);
-      const enabled =
-        present.every((u) => this.alive(u) && u.mp >= tech.mp) &&
-        partners.every((u) => u.atb >= 1 && !u.acting);
-      combos.push({ tech, partners, enabled });
+    const options: TechOption[] = [];
+    const party = this.party;
+    function add(tech: TechDef, level: number) {
+      const users = tech.users.map((id) => party.find((f) => f.id === id));
+      const missing = tech.users[users.indexOf(undefined)];
+      const partners = users.filter((f): f is Fighter => !!f && f !== actor);
+      // En modo activo, el ATB y el estado de los aliados cambian con el menú abierto.
+      options.push({
+        tech,
+        partners,
+        get enabled() {
+          return !this.reason;
+        },
+        get reason() {
+          if (missing) return `Falta ${memberName(missing)}.`;
+          if (actor.hp <= 0) return `${actor.name} está KO.`;
+          if (actor.level < level)
+            return partners.length
+              ? `${actor.name} necesita nivel ${level}.`
+              : `Se aprende al nivel ${level}.`;
+          for (const f of partners) {
+            if (f.level < level) return `${f.name} necesita nivel ${level}.`;
+            if (f.hp <= 0) return `${f.name} está KO.`;
+          }
+          if (actor.mp < tech.mp) return "PM insuficientes.";
+          for (const f of partners) {
+            if (f.mp < tech.mp) return `${f.name}: PM insuficientes.`;
+            if (f.acting) return `${f.name} está actuando.`;
+            if (f.atb < 1) return `${f.name}: ATB incompleto.`;
+          }
+          return "";
+        },
+      });
     }
-    return [...singles, ...combos];
+    for (const t of memberDef(actor.id).techs) {
+      const tech = techDef(t.id);
+      if (tech) add(tech, t.level);
+    }
+    for (const tech of comboTechs()) {
+      if (tech.users.includes(actor.id)) add(tech, tech.minLevel);
+    }
+    return options;
   }
 
   private openItems(): void {
@@ -585,14 +898,23 @@ export class BattleScene implements Scene {
     const stats = bestStats(users);
     const physicalSingle = t.kind === "physical" && t.target === "enemy";
     const first = targets[0];
+    const comboKind: ComboKind | null =
+      t.id === "hucha-electrica" && users.length === 2
+        ? "hucha"
+        : t.id === "delta-mv" && users.length === 3
+          ? "delta"
+          : null;
+    let cue: ComboCue | null = null;
     if (physicalSingle && first && users.length === 1) {
       await this.lunge(a.actor, first);
       this.setAnim(a.actor, "attack", false);
     } else {
       for (const u of users) this.setAnim(u, "cast", false);
       playSfx(t.sfx);
+      if (comboKind) cue = this.beginCombo(comboKind, users, targets);
     }
-    await game.timers.wait(0.35);
+    await game.timers.wait(COMBO_PREP);
+    if (cue) this.startComboContact(cue);
     for (const target of targets) {
       this.spawnFx({ id: t.fx, target });
       if (t.kind === "physical" || t.kind === "magic") {
@@ -618,10 +940,101 @@ export class BattleScene implements Scene {
         target.guard = Math.min(0.6, Math.max(target.guard, t.power));
         this.pop({ target, text: "Defensa+", color: "#f8c040" });
       }
-      await game.timers.wait(0.08);
+      await game.timers.wait(COMBO_STEP);
     }
-    await game.timers.wait(0.3);
+    if (cue) await this.returnCombo(cue);
+    else await game.timers.wait(COMBO_RETURN);
     if (physicalSingle && users.length === 1) await this.goHome(a.actor);
+  }
+
+  private beginCombo(kind: ComboKind, users: Fighter[], targets: Fighter[]): ComboCue | null {
+    const first = targets[0];
+    if (kind === "hucha" && !first) return null;
+    const points =
+      kind === "hucha" && first
+        ? users.map((u) => flankPoint(first, u.id === "tute07011988" ? 1 : -1))
+        : deltaPoints(users);
+    let contactPoints = points;
+    if (kind === "hucha" && first) {
+      const center = fighterCenter(first);
+      contactPoints = points.map((p) => {
+        const hand = handPoint(p);
+        const dx = center.x - hand.x;
+        const dy = center.y - hand.y;
+        const len = Math.hypot(dx, dy) || 1;
+        const step = Math.min(6, len / 3);
+        return clampPoint({ x: p.x + (dx / len) * step, y: p.y + (dy / len) * step });
+      });
+    }
+    const total = COMBO_PREP + COMBO_STEP * targets.length + COMBO_RETURN;
+    const cue: ComboCue = {
+      kind,
+      t: 0,
+      total,
+      users,
+      targets,
+      points,
+      strike: contactPoints,
+      moved: false,
+    };
+    this.comboFx = cue;
+    void game.timers
+      .tween(total, (k) => {
+        cue.t = k * total;
+      })
+      .then(() => {
+        cue.t = total;
+      });
+    if (!reducedMotion()) {
+      cue.moved = true;
+      for (const [i, u] of users.entries()) {
+        const dest = points[i];
+        if (!dest) continue;
+        const sx = u.x;
+        const sy = u.y;
+        void game.timers.tween(
+          COMBO_PREP_MOVE,
+          (k) => {
+            u.x = sx + (dest.x - sx) * k;
+            u.y = sy + (dest.y - sy) * k;
+          },
+          easeOut,
+        );
+      }
+    }
+    return cue;
+  }
+
+  private startComboContact(cue: ComboCue): void {
+    if (cue.kind === "hucha") {
+      for (const u of cue.users) this.setAnim(u, "attack", false);
+    }
+    if (!cue.moved) return;
+    for (const [i, u] of cue.users.entries()) {
+      const dest = cue.strike[i];
+      if (!dest) continue;
+      const sx = u.x;
+      const sy = u.y;
+      void game.timers.tween(COMBO_STRIKE_MOVE, (k) => {
+        u.x = sx + (dest.x - sx) * k;
+        u.y = sy + (dest.y - sy) * k;
+      });
+    }
+  }
+
+  private async returnCombo(cue: ComboCue): Promise<void> {
+    if (cue.moved) {
+      await Promise.all(
+        cue.users.map((u) => this.moveTo(u, { x: u.homeX, y: u.homeY, seconds: COMBO_RETURN })),
+      );
+    } else {
+      await game.timers.wait(COMBO_RETURN);
+    }
+    for (const u of cue.users) {
+      u.x = u.homeX;
+      u.y = u.homeY;
+    }
+    if (this.comboFx === cue) this.comboFx = null;
   }
 
   private async doItem(actor: Fighter, item: ItemDef, chosen: Fighter): Promise<void> {
@@ -714,15 +1127,17 @@ export class BattleScene implements Scene {
       this.pop({ target: t, text: "Fallo", color: "#c8c8c8" });
       return;
     }
+    const critical = r.crit ? "Crítico " : "";
     if (r.amount < 0) {
-      this.heal(t, -r.amount);
+      this.heal(t, -r.amount, `${critical}Absorbe `);
       return;
     }
     playSfx(r.crit ? "crit" : "hit");
     t.hp = Math.max(0, t.hp - r.amount);
     t.hurtT = 0.3;
     const color = r.crit ? "#f8e040" : factor > 1 ? "#f89060" : factor < 1 ? "#a0a0a0" : "#ffffff";
-    this.pop({ target: t, text: String(r.amount), color });
+    const affinity = factor > 1 ? "Débil " : factor < 1 ? "Resiste " : "";
+    this.pop({ target: t, text: `${critical}${affinity}${r.amount}`, color });
     if (t.hp > 0) {
       this.setAnim(t, "hurt", false);
       void game.timers.wait(0.3).then(() => {
@@ -749,21 +1164,92 @@ export class BattleScene implements Scene {
     });
   }
 
-  private heal(t: Fighter, amount: number): void {
+  private heal(t: Fighter, amount: number, prefix = ""): void {
     const before = t.hp;
     t.hp = Math.min(t.maxHp, t.hp + amount);
-    this.pop({ target: t, text: String(t.hp - before), color: "#80f090" });
+    this.pop({ target: t, text: `${prefix}${t.hp - before}`, color: "#80f090" });
     playSfx("heal");
   }
 
   private pop(o: { target: Fighter; text: string; color: string }): void {
-    this.popups.push({
-      x: o.target.homeX,
-      y: o.target.homeY - o.target.size[1] - 4,
-      text: o.text,
-      color: o.color,
-      t: 0,
-    });
+    // Reserve the entire rise and shadow above sprites, between the caption and status panel.
+    const targetBox = spriteBox(o.target);
+    const visible = this.fighters.filter((f) => f.side === "party" || f.alpha > 0);
+    const sprites = visible.map(spriteBox);
+    const targetIndex = visible.indexOf(o.target);
+    let chosen: Popup | null = null;
+    let chosenMis = Infinity;
+    for (const text of popupTexts(o.text)) {
+      const width = measureText(text) + 2;
+      const left = Math.max(0, Math.min(SCREEN_W - width, Math.floor(o.target.x - width / 2)));
+      const above = targetBox.top - LINE_H - 1 - POPUP_GAP;
+      const start = Math.max(POPUP_TOP, Math.min(POPUP_BOTTOM, above));
+      const xs = new Set([0, SCREEN_W - width, left]);
+      const ys = new Set([POPUP_TOP, POPUP_BOTTOM, start]);
+      for (const p of this.popups) {
+        xs.add(p.x - width);
+        xs.add(p.x + p.width);
+        ys.add(p.y - POPUP_HEIGHT);
+        ys.add(p.y + POPUP_HEIGHT);
+      }
+      for (const s of sprites) {
+        xs.add(s.left - POPUP_GAP - width);
+        xs.add(s.right + POPUP_GAP);
+        ys.add(s.top - LINE_H - 1 - POPUP_GAP);
+        ys.add(s.bottom + POPUP_GAP + POPUP_RISE);
+      }
+      const blocked = (x: number, y: number): boolean =>
+        this.popups.some(
+          (p) => x < p.x + p.width && p.x < x + width && Math.abs(y - p.y) < POPUP_HEIGHT,
+        ) ||
+        sprites.some(
+          (s) =>
+            x < s.right + POPUP_GAP &&
+            s.left - POPUP_GAP < x + width &&
+            y - POPUP_RISE < s.bottom + POPUP_GAP &&
+            s.top - POPUP_GAP < y + LINE_H + 1,
+        );
+      let position = { x: left, y: start };
+      let bestMisattributed = Infinity;
+      let bestDistance = Infinity;
+      let bestSpread = -Infinity;
+      for (const x of xs) {
+        if (x < 0 || x + width > SCREEN_W) continue;
+        for (const y of ys) {
+          if (y < POPUP_TOP || y > POPUP_BOTTOM || blocked(x, y)) continue;
+          const box = {
+            left: x,
+            right: x + measureText(text) + 1,
+            top: y - POPUP_RISE,
+            bottom: y + LINE_H + 1,
+          };
+          const own = boxGap(box, targetBox);
+          let other = Infinity;
+          for (const [i, s] of sprites.entries())
+            if (i !== targetIndex) other = Math.min(other, boxGap(box, s));
+          // A tie with another sprite is ambiguous too, so only own < other is clean.
+          const misattributed = own < other ? 0 : own - other + 1;
+          const distance = Math.abs(x - left) + Math.abs(y - start);
+          if (
+            misattributed > bestMisattributed ||
+            (misattributed === bestMisattributed && distance > bestDistance) ||
+            (misattributed === bestMisattributed &&
+              distance === bestDistance &&
+              other <= bestSpread)
+          )
+            continue;
+          position = { x, y };
+          bestMisattributed = misattributed;
+          bestDistance = distance;
+          bestSpread = other;
+        }
+      }
+      if (!chosen || (bestMisattributed === 0 && chosenMis > 0)) {
+        chosen = { ...position, width, text, color: o.color, t: 0 };
+        chosenMis = bestMisattributed;
+      }
+    }
+    if (chosen) this.popups.push(chosen);
   }
 
   private spawnFx(o: { id: FxId; target: Fighter }): void {
@@ -851,7 +1337,18 @@ export class BattleScene implements Scene {
 
   private async defeat(): Promise<void> {
     this.closeUi();
-    await game.timers.wait(1.2);
+    this.defeated = true;
+    this.defeatFade = 0;
+    if (!reducedMotion()) {
+      void game.timers.tween(DEFEAT_WAIT, (k) => {
+        const elapsed = k * DEFEAT_WAIT;
+        this.defeatFade = Math.max(
+          0,
+          Math.min(1, (elapsed - DEFEAT_FADE_START) / (DEFEAT_WAIT - DEFEAT_FADE_START)),
+        );
+      });
+    }
+    await game.timers.wait(DEFEAT_WAIT);
     game.stack.finish(this, "lose");
   }
 
@@ -876,6 +1373,9 @@ export class BattleScene implements Scene {
     this.backdrop(ctx);
     ctx.fillStyle = "rgba(8,8,24,0.55)";
     ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+    if (this.encounter.enemies.includes("banhammer")) {
+      drawBanhammerBackdrop(ctx, game.state, this.phaseT);
+    }
     const order = this.fighters.toSorted((a, b) => a.y - b.y);
     for (const f of order) {
       if (f.side === "enemy" && f.alpha <= 0) continue;
@@ -886,7 +1386,7 @@ export class BattleScene implements Scene {
       ctx.ellipse(f.x, f.y - 1, w / 2 + 2, 3, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.globalAlpha = 1;
-      const blink = f.hurtT > 0 && Math.floor(f.hurtT * 20) % 2 === 0;
+      const blink = !reducedMotion() && f.hurtT > 0 && Math.floor(f.hurtT * 20) % 2 === 0;
       drawActor(ctx, {
         sheet: f.sheet,
         tag: f.anim,
@@ -898,11 +1398,14 @@ export class BattleScene implements Scene {
         color: f.color,
         size: f.side === "enemy" ? f.size : [12, 26],
       });
+      if (f.side === "enemy" && this.encounter.boss) {
+        drawBossIntro(ctx, f.id, f.x, f.y, this.t, reducedMotion());
+      }
     }
-    this.effects = this.effects.filter((e) => drawFx(ctx, e));
+    this.drawEffects(ctx);
     for (const p of this.popups) {
-      const y = p.y - Math.min(1, p.t * 3) * 10;
-      drawText(ctx, p.text, { x: p.x, y, color: p.color, align: "center" });
+      const y = p.y - Math.min(1, p.t * 3) * POPUP_RISE;
+      drawText(ctx, p.text, { x: p.x, y, color: p.color });
     }
     if (this.actor && this.ui !== "idle") {
       const a = this.actor;
@@ -925,6 +1428,169 @@ export class BattleScene implements Scene {
     }
     if (this.escapeT > 0.1)
       drawText(ctx, "Huyendo...", { x: SCREEN_W - 8, y: 6, align: "right", color: "#f8c060" });
+    if (this.defeated) {
+      if (this.defeatFade > 0) {
+        ctx.globalAlpha = this.defeatFade;
+        ctx.fillStyle = "#000000";
+        ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+        ctx.globalAlpha = 1;
+      }
+      const label = "Derrota";
+      const w = measureText(label) + 32;
+      drawWindow(ctx, { x: (SCREEN_W - w) / 2, y: 99, w, h: 26 });
+      drawText(ctx, label, { x: SCREEN_W / 2, y: 106, align: "center", color: "#f86060" });
+    }
+  }
+
+  private drawEffects(ctx: CanvasRenderingContext2D): void {
+    this.effects = this.effects.filter((e) => drawFx(ctx, e));
+    const cue = this.comboFx;
+    if (cue && cue.t < cue.total) {
+      if (cue.kind === "hucha") this.drawHuchaFx(ctx, cue);
+      else this.drawDeltaFx(ctx, cue);
+    }
+  }
+
+  private drawHuchaFx(ctx: CanvasRenderingContext2D, cue: ComboCue): void {
+    const target = cue.targets[0];
+    if (!target) return;
+    const center = fighterCenter(target);
+    const motion = !reducedMotion();
+    const prep = cue.t < COMBO_PREP;
+    const anchors = (prep ? cue.points : cue.strike).map(handPoint);
+    const [left, right] = anchors;
+    if (!left || !right) return;
+    const contactEnd = cue.total - COMBO_RETURN;
+    let alpha = 1;
+    if (!prep) {
+      if (!motion) {
+        if (cue.t >= contactEnd) return;
+      } else {
+        if (cue.t > contactEnd) alpha = clamp(1 - (cue.t - contactEnd) / 0.14, 0, 1);
+        if (alpha <= 0) return;
+      }
+    }
+    ctx.globalAlpha = alpha;
+    const halfW = target.size[0] / 2;
+    if (prep) {
+      const p = motion ? clamp(cue.t / COMBO_PREP, 0, 1) : 1;
+      const nodeR = 1 + Math.round(p * 2);
+      for (const a of anchors) drawNode(ctx, a, nodeR, HUCHA_FX_COLOR);
+      const frac = 0.2 + 0.75 * p;
+      for (const a of anchors) {
+        const tip = { x: a.x + (center.x - a.x) * frac, y: a.y + (center.y - a.y) * frac };
+        ctx.fillStyle = FX_DARK;
+        pixelLine(ctx, a, tip, 2);
+        ctx.fillStyle = HUCHA_FX_COLOR;
+        pixelLine(ctx, a, tip, 1);
+      }
+      const slide = (1 - p) * 6;
+      drawChevron(
+        ctx,
+        clamp(center.x - halfW - 7 - slide, 4, SCREEN_W - 4),
+        center.y,
+        1,
+        5,
+        HUCHA_FX_COLOR,
+      );
+      drawChevron(
+        ctx,
+        clamp(center.x + halfW + 7 + slide, 4, SCREEN_W - 4),
+        center.y,
+        -1,
+        5,
+        HUCHA_FX_COLOR,
+      );
+    } else {
+      const phase = motion ? cue.t * 45 : 0;
+      const amp = motion ? 4.5 : 2;
+      drawNode(ctx, left, 2, HUCHA_FX_COLOR);
+      drawNode(ctx, right, 2, HUCHA_FX_COLOR);
+      pixelBolt(ctx, left, center, { phase, amp, color: HUCHA_FX_COLOR, width: 2 });
+      pixelBolt(ctx, right, center, { phase: phase + 1.7, amp, color: HUCHA_FX_COLOR, width: 2 });
+      drawChevron(
+        ctx,
+        clamp(center.x - halfW - 4, 4, SCREEN_W - 4),
+        center.y,
+        1,
+        6,
+        HUCHA_FX_COLOR,
+      );
+      drawChevron(
+        ctx,
+        clamp(center.x + halfW + 4, 4, SCREEN_W - 4),
+        center.y,
+        -1,
+        6,
+        HUCHA_FX_COLOR,
+      );
+      const pulse = motion ? 1 + Math.round(Math.sin(cue.t * 65)) : 0;
+      const burstRadius = 6 + pulse;
+      drawBurst(ctx, limitEffectPoint(center, burstRadius), burstRadius, HUCHA_FX_COLOR, 0.75);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  private drawDeltaFx(ctx: CanvasRenderingContext2D, cue: ComboCue): void {
+    const verts = cue.points.map(handPoint);
+    if (verts.length < 3) return;
+    const motion = !reducedMotion();
+    const prep = cue.t < COMBO_PREP;
+    const contactEnd = cue.total - COMBO_RETURN;
+    let alpha = 1;
+    if (!prep) {
+      if (!motion) {
+        if (cue.t >= contactEnd) return;
+      } else {
+        if (cue.t > contactEnd) alpha = clamp(1 - (cue.t - contactEnd) / 0.16, 0, 1);
+        if (alpha <= 0) return;
+      }
+    }
+    ctx.globalAlpha = alpha;
+    if (prep) {
+      const p = motion ? clamp(cue.t / COMBO_PREP, 0, 1) : 1;
+      const segments = partialTriangle(verts, p);
+      for (const [a, b] of segments) {
+        ctx.fillStyle = FX_DARK;
+        pixelLine(ctx, a, b, 3);
+      }
+      for (const [a, b] of segments) {
+        ctx.fillStyle = DELTA_FX_COLOR;
+        pixelLine(ctx, a, b, 1);
+      }
+      const nodeR = 1 + Math.round(p * 2);
+      for (const v of verts) drawNode(ctx, v, nodeR, DELTA_FX_COLOR);
+    } else {
+      const edges = triangleEdges(verts);
+      for (const [a, b] of edges) {
+        ctx.fillStyle = FX_DARK;
+        pixelLine(ctx, a, b, 4);
+      }
+      for (const [a, b] of edges) {
+        ctx.fillStyle = DELTA_FX_COLOR;
+        pixelLine(ctx, a, b, 2);
+      }
+      for (const v of verts) drawNode(ctx, v, 3, DELTA_FX_COLOR);
+      const phase = motion ? cue.t * 50 : 0;
+      const hitWindow = 0.2;
+      for (const [i, target] of cue.targets.entries()) {
+        const hitAt = COMBO_PREP + i * COMBO_STEP;
+        if (motion && cue.t < hitAt) continue;
+        const age = cue.t - hitAt;
+        if (motion && age > hitWindow) continue;
+        const c = fighterCenter(target);
+        for (const v of verts) {
+          pixelBolt(ctx, v, c, {
+            phase: phase + i * 1.3 + v.x * 0.02,
+            amp: motion ? 4 : 2,
+            color: DELTA_FX_COLOR,
+            width: motion ? 1 : 2,
+          });
+        }
+        drawTriangleMark(ctx, c, motion ? 5 + (age < 0.08 ? 1 : 0) : 5, DELTA_FX_COLOR);
+      }
+    }
+    ctx.globalAlpha = 1;
   }
 
   private drawStatus(ctx: CanvasRenderingContext2D): void {
@@ -941,18 +1607,41 @@ export class BattleScene implements Scene {
           : this.actor === f
             ? "#f8c060"
             : "#f8f8f8";
-      drawText(ctx, f.name, { x: box.x + 20, y, color: nameColor });
+      const name = f.name;
+      const hpText = String(f.hp);
+      const nameEnd = box.x + 20 + measureText(name);
+      const hpStart = box.x + 114 - measureText(hpText);
+      drawText(ctx, name, { x: box.x + 20, y, color: nameColor });
       if (aimed.includes(f)) drawCursor(ctx, { x: box.x + 20, y, t: this.t });
+      if (!ko && f.guard > 0) {
+        // Prefer the free gutter between name and PV; widen only into empty space if needed.
+        const gap = hpStart - nameEnd;
+        const x = gap >= 9 ? nameEnd + Math.floor((gap - 7) / 2) + 1 : box.x + 4;
+        // One-pixel light rim follows the shield silhouette so it reads at 1x in every theme.
+        ctx.fillStyle = "#f8f8f8";
+        ctx.fillRect(x, y + 1, 5, 1);
+        ctx.fillRect(x - 1, y + 2, 7, 4);
+        ctx.fillRect(x, y + 6, 5, 2);
+        ctx.fillRect(x + 1, y + 8, 3, 1);
+        drawGuardBadge(ctx, x, y + 2);
+      }
       const hpColor = ko ? "#f86060" : f.hp < f.maxHp / 4 ? "#f8c060" : "#f8f8f8";
-      drawText(ctx, String(f.hp), { x: box.x + 114, y, align: "right", color: hpColor });
+      drawText(ctx, hpText, { x: box.x + 114, y, align: "right", color: hpColor });
       drawText(ctx, String(f.mp), { x: box.x + 138, y, align: "right", color: "#88c0f8" });
+      const barX = box.x + 145;
+      const barY = y + 4;
       drawBar(ctx, {
-        x: box.x + 145,
-        y: y + 4,
+        x: barX,
+        y: barY,
         w: 21,
         value: f.atb,
         color: f.atb >= 1 ? "#f8c040" : "#58a0f8",
+        back: "#685878",
       });
+      // Light end caps keep the channel visible even when the bar is empty.
+      ctx.fillStyle = "#f8f8f8";
+      ctx.fillRect(barX - 1, barY - 1, 1, 5);
+      ctx.fillRect(barX + 21, barY - 1, 1, 5);
     });
   }
 
@@ -1010,9 +1699,7 @@ export class BattleScene implements Scene {
     if (this.ui === "techs") {
       const o = this.techOptions[this.list.index];
       if (!o) return "";
-      return o.tech.users.length > 1 && !o.enabled
-        ? `${heroText(o.tech.desc)} Necesita a todos listos.`
-        : heroText(o.tech.desc);
+      return o.reason || heroText(o.tech.desc);
     }
     return itemDef(this.itemIds[this.list.index] ?? "")?.desc ?? "";
   }

@@ -362,92 +362,100 @@
       "index": 106,
       "solid": false
     },
-    "lamp": {
+    "fountain-awning": {
       "index": 107,
+      "solid": false
+    },
+    "fountain-stall": {
+      "index": 108,
+      "solid": true
+    },
+    "lamp": {
+      "index": 109,
       "solid": true
     },
     "fountain": {
-      "index": 108,
+      "index": 110,
       "solid": true,
       "frames": [
-        108,
-        109,
         110,
-        111
+        111,
+        112,
+        113
       ],
       "fps": 6
     },
     "fountain-nw": {
-      "index": 112,
+      "index": 114,
       "solid": true,
       "frames": [
-        112,
-        113,
         114,
-        115
+        115,
+        116,
+        117
       ],
       "fps": 6
     },
     "fountain-ne": {
-      "index": 116,
+      "index": 118,
       "solid": true,
       "frames": [
-        116,
-        117,
         118,
-        119
+        119,
+        120,
+        121
       ],
       "fps": 6
     },
     "fountain-sw": {
-      "index": 120,
+      "index": 122,
       "solid": true,
       "frames": [
-        120,
-        121,
         122,
-        123
+        123,
+        124,
+        125
       ],
       "fps": 6
     },
     "fountain-se": {
-      "index": 124,
+      "index": 126,
       "solid": true,
       "frames": [
-        124,
-        125,
         126,
-        127
+        127,
+        128,
+        129
       ],
       "fps": 6
     },
     "sign": {
-      "index": 128,
+      "index": 130,
       "solid": true
     },
     "banner": {
-      "index": 129,
+      "index": 131,
       "solid": true,
       "frames": [
-        129,
-        130
+        131,
+        132
       ],
       "fps": 3
     },
     "barrel": {
-      "index": 131,
-      "solid": true
-    },
-    "crate": {
-      "index": 132,
-      "solid": true
-    },
-    "flowerbed": {
       "index": 133,
       "solid": true
     },
-    "rock": {
+    "crate": {
       "index": 134,
+      "solid": true
+    },
+    "flowerbed": {
+      "index": 135,
+      "solid": true
+    },
+    "rock": {
+      "index": 136,
       "solid": true
     }
   }

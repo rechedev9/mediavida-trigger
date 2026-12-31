@@ -22,6 +22,7 @@ export const plaza: MapDef = {
     B: solid("bush"),
     F: solid("fence"),
     C: solid("counter", "awning"),
+    K: solid("fountain-stall", "fountain-awning"),
     L: solid("lamp"),
     O: solid("fountain"),
     S: solid("sign"),
@@ -37,7 +38,7 @@ export const plaza: MapDef = {
     "T...:::::::________:::::::...T",
     "T.B.:.....:___OO___:....:..B.T",
     "T...:.CCC.:___OO___:CCC.:....T",
-    "T...:.....:________:....:....T",
+    "T...:.....:__K_____:....:....T",
     "T.,.:.....::::::::::....:..,.T",
     "T...:::::::::::::::::::::....T",
     "T.T.:.........::........:..T.T",
@@ -70,18 +71,18 @@ export const plaza: MapDef = {
       talk: async (api) => {
         if (!api.flag("stiles")) {
           await api.say(
-            "tute07011988",
+            "tute07011988@alegria",
             "¡Bienvenido al puesto del Club de la Hucha! Aquí se ahorra hasta el aliento.",
           );
           return;
         }
-        await api.say("tute07011988", "¡Hombre, STILES! ¿Y este quién es?");
+        await api.say("tute07011988@alegria", "¡Hombre, STILES! ¿Y este quién es?");
         await api.say(
           "stiles",
           "Un novato. Le llevo a ver el hilo de 2005 que han expuesto en la Sede.",
         );
         await api.say(
-          "tute07011988",
+          "tute07011988@preocupacion",
           "Voy con vosotros. Ese hilo lo bumpeé yo en 2011 y todavía no sé por qué.",
         );
         api.setFlag("tute");
@@ -113,7 +114,7 @@ export const plaza: MapDef = {
           "ekeix",
           "Puesto de cine. Hoy echamos el maratón de los hilos de estrenos. Palomitas gratis si no haces spoilers.",
         );
-        if (api.flag("stiles")) await api.say("stiles", "No prometo nada.");
+        if (api.flag("stiles")) await api.say("stiles@alegria", "No prometo nada.");
       },
     },
     {
@@ -148,7 +149,7 @@ export const plaza: MapDef = {
         }
         await api.say(null, "La vitrina guarda un hilo impreso de 2005: «Parejas de Media-Vida».");
         await api.say(
-          "stiles",
+          "stiles@preocupacion",
           "Mira la fecha del último post... ¡es de hoy! Alguien lo acaba de necropostear.",
         );
         api.shake(0.6);
@@ -156,7 +157,10 @@ export const plaza: MapDef = {
         await api.flash("#a0c8ff");
         await api.say(null, "¡Del hilo salen spambots!");
         await api.battle({ enemies: ["spambot", "spambot"] });
-        await api.say("tute07011988", "Esto no es normal. Los hilos viejos no escupen bots.");
+        await api.say(
+          "tute07011988@preocupacion",
+          "Esto no es normal. Los hilos viejos no escupen bots.",
+        );
         api.shake(1);
         api.sfx("portal");
         await api.flash("#ffffff");
@@ -258,17 +262,17 @@ export const plaza: MapDef = {
     );
     await api.say(null, "Acabas de registrarte. Tu rango: Inocente.");
     await api.npcWalk("stiles", ["down", "down"]);
-    await api.say("stiles", "¡Eh, tú! ¿Novato? Se te nota en el avatar por defecto.");
+    await api.say("stiles@alegria", "¡Eh, tú! ¿Novato? Se te nota en el avatar por defecto.");
     await api.say(
       "stiles",
       "Soy STILES. Llevo aquí desde que esto se llamaba Media-Vida, con guion y todo.",
     );
     await api.say(
-      "stiles",
+      "stiles@alegria",
       "Ven, te enseño la feria. En la Sede, al norte, han expuesto el hilo más antiguo del foro.",
     );
     await api.say(
-      "stiles",
+      "stiles@alegria",
       "Ah, y tute07011988 tiene puesto propio. Pásate a saludar, que si no se ofende.",
     );
     api.setFlag("stiles");

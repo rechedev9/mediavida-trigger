@@ -1,10 +1,15 @@
-import { getImage, getSheet } from "../engine/assets";
+import { getImage, getSheet, type Sheet } from "../engine/assets";
 import { drawFrame, tagFrame } from "../engine/gfx";
+import { faceRow, type FaceExpression } from "./script-api";
 
 export type ActorDraw = {
   sheet: string;
   tag: string;
   t: number;
+  /** Pixels travelled; when set, walk tags advance by distance instead of `t`. */
+  distance?: number;
+  /** Field only: show the second idle frame (brief rest gesture). Absent keeps frame 0. */
+  idleGesture?: boolean;
   x: number;
   y: number;
   flip?: boolean;
@@ -28,6 +33,34 @@ const FALLBACK_TAG: Record<string, string> = {
   ko: "idle-down",
 };
 
+/** Pixels covered by one full walk cycle (2.5 tiles): 72 px/s keeps the original 560 ms cadence. */
+export const WALK_CYCLE_DISTANCE = 40;
+
+/** Rest gestures: brief idle frame pulses, staggered per party sheet so a group never syncs. */
+export const IDLE_GESTURE_PERIOD = 7.2;
+export const IDLE_GESTURE_DURATION = 0.8;
+export const IDLE_GESTURE_OFFSETS: Readonly<Record<string, number>> = {
+  "chars/novato": 0,
+  "chars/stiles": 1,
+  "chars/tute07011988": 2.05,
+  "chars/don_verde": 3.1,
+  "chars/cryoned": 4.15,
+  "chars/mystee": 5.2,
+  "chars/xboss": 6.25,
+};
+
+function actorFrame(sheet: Sheet, tag: string, a: ActorDraw, t: number): number {
+  const range = sheet.tags.get(tag);
+  if (range === undefined) return 0;
+  // Gesture sheets always rest on their neutral frame unless the field enables the brief pulse;
+  // battle/ending poses and reduced motion stay on frame 0.
+  if (tag.startsWith("idle-") && IDLE_GESTURE_OFFSETS[a.sheet] !== undefined) {
+    if (range.to > range.from && a.idleGesture === true) return range.from + 1;
+    return range.from;
+  }
+  return tagFrame(sheet, tag, t, a.loop ?? true);
+}
+
 export function drawActor(ctx: CanvasRenderingContext2D, a: ActorDraw): void {
   const sheet = getSheet(a.sheet);
   if (!sheet) {
@@ -36,7 +69,14 @@ export function drawActor(ctx: CanvasRenderingContext2D, a: ActorDraw): void {
   }
   let tag = a.tag;
   while (!sheet.tags.has(tag) && FALLBACK_TAG[tag]) tag = FALLBACK_TAG[tag] ?? "idle-down";
-  const frame = sheet.tags.has(tag) ? tagFrame(sheet, tag, a.t, a.loop ?? true) : 0;
+  let t = a.t;
+  const walk = sheet.tags.get(tag);
+  if (a.distance !== undefined && tag.startsWith("walk-") && walk) {
+    let cycle = 0;
+    for (let i = walk.from; i <= walk.to; i++) cycle += sheet.durations[i] ?? 0.1;
+    t = ((a.distance / WALK_CYCLE_DISTANCE) % 1) * cycle;
+  }
+  const frame = actorFrame(sheet, tag, a, t);
   drawFrame(ctx, sheet, {
     x: a.x,
     y: a.y,
@@ -80,13 +120,18 @@ function drawPlaceholder(ctx: CanvasRenderingContext2D, a: ActorDraw): void {
 
 export function drawFace(
   ctx: CanvasRenderingContext2D,
-  o: { id: string; x: number; y: number; color: string; h?: number },
+  o: { id: string; x: number; y: number; color: string; h?: number; expression?: FaceExpression },
 ): void {
   const img = getImage(`faces/${o.id}`);
   const h = o.h ?? 32;
   if (img) {
+    // Faces without variants or an unexported atlas fall back to the neutral top frame.
+    const rows = Math.max(1, Math.floor(img.height / 32));
+    const wanted = faceRow(o.expression);
+    const frame = wanted < rows ? wanted : 0;
     // A shorter face keeps the middle rows, so eyes and mouth stay in view.
-    ctx.drawImage(img, 0, Math.floor((32 - h) / 2), 32, h, o.x, o.y, 32, h);
+    const sy = frame * 32 + Math.floor((32 - h) / 2);
+    ctx.drawImage(img, 0, sy, 32, h, o.x, o.y, 32, h);
     return;
   }
   ctx.fillStyle = "#181010";

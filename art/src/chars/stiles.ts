@@ -14,6 +14,32 @@ const CLAP_OPEN = [
 ];
 const CLAP_SHUT = ["oooooo", "owowow", "oooooo", "ohwwho", "ohhhho", "owhwho", "oooooo"];
 
+// Long trench coat hem: flares below the hands so walk and attack keep the same feet.
+const COAT_DOWN = ["..oaaaaaaaacco..", ".oaaaaaccaaaaao.", ".oaaaaccccaaaao.", "..occccaaaccco.."];
+const COAT_STEP = [".oaaaaaccaaaaao.", ".oaaaaccccaaaao.", "..occccaaaccco.."];
+const COAT_SIDE = ["....oaaaaaaco...", "...oaaaaaaacco..", "..oaaaaaaaaacco.", "...oaaaaaaaacco."];
+const COAT_SIDE_STEP = ["...oaaaaaaacco..", "..oaaaaaaaaacco.", "...oaaaaaaaacco."];
+
+// Pale scarf: wraps the neck and trails behind the coat in every pose.
+const SCARF_DOWN = [
+  "..ogggggggggggo.",
+  ".............ggo",
+  ".............ggh",
+  "..............go",
+  "..............go",
+  ".............ggo",
+  "..............ho",
+];
+const SCARF_SIDE = [
+  "...ogggggggggo..",
+  "............gggo",
+  ".............ggo",
+  ".............ggo",
+  ".............ggo",
+  "............gggo",
+  "............gho.",
+];
+
 export const STILES: CharDef = {
   id: "stiles",
   palette: [
@@ -26,7 +52,7 @@ export const STILES: CharDef = {
     "#303850",
     "#181828",
     "#8890a8",
-    "#586080",
+    "#a0a8b8",
     "#303048",
     "#404050",
     "#282830",
@@ -82,7 +108,9 @@ export const STILES: CharDef = {
     ],
   },
   coat: { rows: 3, fill: true },
-  bodyRemap: { w: "d", g: "f", h: "f" },
+  // `b` -> `a`: the coat body is light steel instead of LAN-floor blue.
+  // Slot 9 is steel grey too, so hurt/ko coat edges never reuse LAN floor blue.
+  bodyRemap: { w: "d", g: "f", h: "f", b: "a" },
   outfit: [
     {
       anchor: "body",
@@ -93,6 +121,42 @@ export const STILES: CharDef = {
       },
       at: { down: [4, 16], up: [4, 16], side: [5, 16] },
     },
+    {
+      anchor: "body",
+      bodies: ["down-idle", "up-idle", "cast-1", "cast-2", "victory-1", "victory-2"],
+      views: { down: COAT_DOWN, up: COAT_DOWN },
+      at: { down: [0, 25], up: [0, 25] },
+    },
+    {
+      anchor: "body",
+      bodies: ["down-step-l", "down-step-r", "up-step-l", "up-step-r"],
+      views: { down: COAT_STEP, up: COAT_STEP },
+      at: { down: [0, 25], up: [0, 25] },
+    },
+    {
+      anchor: "body",
+      bodies: ["side-idle", "side-pass", "attack-1"],
+      views: { side: COAT_SIDE },
+      at: { side: [0, 25] },
+    },
+    {
+      anchor: "body",
+      bodies: ["side-step-a", "side-step-b", "hurt"],
+      views: { side: COAT_SIDE_STEP },
+      at: { side: [0, 25] },
+    },
+    {
+      anchor: "body",
+      bodies: ["attack-2"],
+      views: { side: COAT_SIDE_STEP },
+      at: { side: [0, 24] },
+    },
+    {
+      anchor: "body",
+      bodies: ["attack-3"],
+      views: { side: COAT_SIDE_STEP },
+      at: { side: [0, 23] },
+    },
   ],
   acc: [
     {
@@ -102,6 +166,11 @@ export const STILES: CharDef = {
         side: ["owhoooooo", "ohho.....", ".oo......"],
       },
       at: { down: [3, 10], side: [1, 10] },
+    },
+    {
+      anchor: "head",
+      views: { down: SCARF_DOWN, up: SCARF_DOWN, side: SCARF_SIDE },
+      at: { down: [0, 16], up: [0, 16], side: [0, 16], ko: [3, 13] },
     },
   ],
   weapon: [

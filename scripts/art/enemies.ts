@@ -8,6 +8,21 @@ import { tagRun, type GroupOutput, type SpriteSpec } from "./sprite";
 // idle, idle, wind-up, strike, hurt
 const FRAME_MS = [460, 460, 180, 300, 320];
 
+// Bosses whose strike frame must land with the 120 ms damage impact in battle.ts.
+// Wind-up + strike keep the 480 ms attack total (120 + 360).
+const ATTACK_MS: Readonly<Record<string, readonly [number, number]>> = {
+  "gran-troll": [120, 360],
+  banhammer: [120, 360],
+  lagvos: [120, 360],
+  "ia-suprema": [120, 360],
+};
+
+function frameMs(def: EnemyDef, index: number): number {
+  const attack = ATTACK_MS[def.id];
+  if (attack && (index === 2 || index === 3)) return attack[index - 2] ?? 0;
+  return FRAME_MS[index] ?? 300;
+}
+
 function sprite(def: EnemyDef): SpriteSpec {
   const grids: readonly Grid[] = [...def.idle, ...def.attack, def.hurt];
   const cels = grids.map((g) => parseGrid(g, HEX_KEY));
@@ -27,7 +42,7 @@ function sprite(def: EnemyDef): SpriteSpec {
     height: first.height,
     palette: def.palette,
     layers: ["body"],
-    frames: cels.map((body, i) => ({ cels: { body }, ms: FRAME_MS[i] ?? 300 })),
+    frames: cels.map((body, i) => ({ cels: { body }, ms: frameMs(def, i) })),
     tags: tagRun([
       ["idle", 2],
       ["attack", 2],

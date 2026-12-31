@@ -1,15 +1,32 @@
 import { playSfx } from "../audio/audio";
 import { speaker } from "../data/speakers";
-import { drawText, drawWindow, LINE_H, wrapText } from "../engine/gfx";
+import { drawText, drawWindow, LINE_H, measureText, wrapText } from "../engine/gfx";
 import { isHeld, wasPressed } from "../engine/input";
 import type { Scene } from "../engine/scene";
 import { game } from "./game";
+import { normalizeExpression, parseSpeakerRef, type FaceExpression } from "./script-api";
 import { drawFace } from "./sprites";
 import { ListMenu } from "./ui";
 
 const BOX = { x: 4, y: 156, w: 248, h: 64 };
 const LINES = 4;
 const CPS = 45;
+
+/** Frame of the selector that opens above the dialogue box, wide enough for every label. */
+export function selectorLayout(labels: string[]): { x: number; y: number; w: number; h: number } {
+  const h = labels.length * LINE_H + 12;
+  const w = Math.max(100, ...labels.map((label) => measureText(label) + 30));
+  return { x: BOX.x + BOX.w - w, y: BOX.y - h - 2, w, h };
+}
+
+/** Spreads wrapped lines over pages of at most `body` lines, avoiding a lone word on the last one. */
+export function paginateLines(lines: string[], body: number): string[][] {
+  const per = Math.max(1, Math.ceil(lines.length / Math.max(1, Math.ceil(lines.length / body))));
+  const pages: string[][] = [];
+  for (let i = 0; i < lines.length; i += per) pages.push(lines.slice(i, i + per));
+  if (pages.length === 0) pages.push([]);
+  return pages;
+}
 
 /** Typewriter dialogue box; with `choices` it resolves with the chosen index. */
 class DialogueScene implements Scene {
@@ -21,29 +38,39 @@ class DialogueScene implements Scene {
   private blink = 0;
   private name: string;
   private face: string | null;
+  private expression: FaceExpression;
   private color: string;
   private textX: number;
 
-  constructor(o: { who: string | null; text: string; choices?: string[] }) {
-    const sp = o.who ? speaker(o.who) : null;
+  constructor(o: {
+    who: string | null;
+    text: string;
+    choices?: string[];
+    preselect?: number;
+    expression?: FaceExpression;
+  }) {
+    const ref = parseSpeakerRef(o.who);
+    const sp = ref.id ? speaker(ref.id) : null;
     this.name = sp?.name ?? "";
     this.face = sp?.face ?? null;
+    this.expression = normalizeExpression(o.expression ?? ref.expression);
     this.color = sp?.color ?? "#ffffff";
     this.textX = BOX.x + (this.face ? 44 : 10);
     const width = BOX.x + BOX.w - 18 - this.textX;
     const lines = wrapText(o.text, width);
     const body = this.name ? LINES - 1 : LINES;
-    // Spread lines evenly so the last page never holds a lone word.
-    const per = Math.max(1, Math.ceil(lines.length / Math.max(1, Math.ceil(lines.length / body))));
-    this.pages = [];
-    for (let i = 0; i < lines.length; i += per) this.pages.push(lines.slice(i, i + per));
-    if (this.pages.length === 0) this.pages.push([]);
+    this.pages = paginateLines(lines, body);
     this.menu = o.choices
       ? new ListMenu(
           o.choices.map((label) => ({ label })),
           { rows: o.choices.length },
         )
       : null;
+    if (this.menu && o.preselect !== undefined) {
+      const max = Math.max(0, this.menu.items.length - 1);
+      const chosen = Number.isFinite(o.preselect) ? Math.trunc(o.preselect) : 0;
+      this.menu.index = Math.min(max, Math.max(0, chosen));
+    }
   }
 
   private get lines(): string[] {
@@ -86,7 +113,14 @@ class DialogueScene implements Scene {
 
   draw(ctx: CanvasRenderingContext2D): void {
     drawWindow(ctx, BOX);
-    if (this.face) drawFace(ctx, { id: this.face, x: BOX.x + 8, y: BOX.y + 8, color: this.color });
+    if (this.face)
+      drawFace(ctx, {
+        id: this.face,
+        x: BOX.x + 8,
+        y: BOX.y + 8,
+        color: this.color,
+        expression: this.expression,
+      });
     let y = BOX.y + 6;
     if (this.name) {
       drawText(ctx, this.name, { x: this.textX, y, color: "#f8c060" });
@@ -101,23 +135,29 @@ class DialogueScene implements Scene {
     }
     const done = this.shown >= this.pageLength;
     if (done && this.lastPage && this.menu) {
-      const n = this.menu.items.length;
-      const h = n * LINE_H + 12;
-      this.menu.draw(ctx, { x: BOX.x + BOX.w - 100, y: BOX.y - h - 2, w: 100, h });
+      const labels = this.menu.items.map((item) => item.label);
+      this.menu.draw(ctx, selectorLayout(labels));
     } else if (done && Math.floor(this.blink * 3) % 2 === 0) {
       drawText(ctx, "v", { x: BOX.x + BOX.w - 16, y: BOX.y + BOX.h - 19, color: "#f8c060" });
     }
   }
 }
 
-export async function say(who: string | null, text: string): Promise<void> {
-  await game.stack.run(new DialogueScene({ who, text }));
+export async function say(
+  who: string | null,
+  text: string,
+  expression?: FaceExpression,
+): Promise<void> {
+  const o = { who, text };
+  await game.stack.run(new DialogueScene(expression === undefined ? o : { ...o, expression }));
 }
 
 export async function choose(o: {
   who: string | null;
   text: string;
   choices: string[];
+  preselect?: number;
+  expression?: FaceExpression;
 }): Promise<number> {
   const r = await game.stack.run(new DialogueScene(o));
   return typeof r === "number" ? r : 0;

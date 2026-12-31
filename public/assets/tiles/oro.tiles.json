@@ -469,6 +469,42 @@
     "armchair": {
       "index": 134,
       "solid": true
+    },
+    "stall-closed": {
+      "index": 135,
+      "solid": true
+    },
+    "signup-desk": {
+      "index": 136,
+      "solid": true
+    },
+    "disk-reader": {
+      "index": 137,
+      "solid": true
+    },
+    "table-empty": {
+      "index": 138,
+      "solid": true
+    },
+    "full-table": {
+      "index": 139,
+      "solid": true
+    },
+    "empty-awning": {
+      "index": 140,
+      "solid": false
+    },
+    "open-awning": {
+      "index": 141,
+      "solid": false
+    },
+    "cancelled-sign": {
+      "index": 142,
+      "solid": false
+    },
+    "queue-sign": {
+      "index": 143,
+      "solid": false
     }
   }
 }

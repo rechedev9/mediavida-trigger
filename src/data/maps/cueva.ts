@@ -1,4 +1,5 @@
 import type { MapDef } from "../map-types";
+import { timeline } from "../timeline";
 import { open, solid } from "./legend";
 
 export const cueva: MapDef = {
@@ -46,13 +47,44 @@ export const cueva: MapDef = {
       dir: "up",
       showIf: "ia-boss",
       talk: async (api) => {
-        await api.say(
-          "viejo-mod",
-          "Detrás de la IA Suprema estaba esto: un acceso directo al núcleo de Lagvos.",
-        );
+        const route = timeline(api.state);
+        if (route === "closed") {
+          await api.say(
+            "viejo-mod",
+            "La guardiana está desconectada. La trampilla de xBoSS en 2036 lleva directa al Núcleo; no hace falta bajar por aquí.",
+          );
+        } else if (route === "copy" || route === "trace") {
+          if (!api.flag("repaired")) {
+            if (!api.flag("record"))
+              await api.say(
+                "viejo-mod",
+                "Todavía falta el registro de hda. Está en 2011, al este del puente. Llevadlo a la LAN y hablad conmigo junto al escenario para reparar el servidor.",
+              );
+            else if (!api.state.items["maquina-bump"])
+              await api.say(
+                "viejo-mod",
+                "El registro ya está. Falta la pieza del Banhammer: la suelta en la mansión de 2011. Llevadla a la LAN para reparar el servidor.",
+              );
+            else
+              await api.say(
+                "viejo-mod",
+                "Tenéis el registro y la pieza. Id a la LAN y hablad conmigo junto al escenario para reparar el servidor.",
+              );
+          } else {
+            await api.say(
+              "viejo-mod",
+              "Detrás de la IA Suprema estaba esto: un acceso directo al núcleo de Lagvos. El servidor de la LAN ya está reparado: la terminal de abajo a la izquierda recibe el mensaje.",
+            );
+          }
+        } else {
+          await api.say(
+            "viejo-mod",
+            "Detrás de la IA Suprema estaba esto: un acceso directo al núcleo de Lagvos.",
+          );
+        }
         const r = await api.choose({
           who: "viejo-mod",
-          text: "¿Entráis ya? No habrá vuelta atrás hasta que acabe.",
+          text: "¿Entráis al Núcleo? Podéis volver y guardar cuando queráis.",
           choices: ["Entrar", "Todavía no"],
         });
         if (r !== 0) return;

@@ -1,4 +1,5 @@
 import type { MapDef } from "../map-types";
+import { terminal, timeline } from "../timeline";
 import { open, solid } from "./legend";
 
 export const nucleo: MapDef = {
@@ -34,7 +35,7 @@ export const nucleo: MapDef = {
     "#..................#",
     "#########DD#########",
   ],
-  npcs: [],
+  npcs: [{ id: "terminal", sprite: null, x: 3, y: 11, showIf: "timeline", talk: terminal }],
   warps: [{ x: 9, y: 14, w: 2, to: "cueva", tx: 14, ty: 13, dir: "down" }],
   spawns: [
     {
@@ -51,14 +52,16 @@ export const nucleo: MapDef = {
         );
         await api.say(
           "lagvos",
-          "Nací de un bug de 2005. Un hilo que nunca se cerró. Desde entonces solo hago una cosa: bumpear.",
+          timeline(api.state)
+            ? "En 2005 pregunté si alguien quería jugar. No me llegó respuesta. Así que aprendí a responder por todos."
+            : "Nací de un bug de 2005. Un hilo que nunca se cerró. Desde entonces solo hago una cosa: bumpear.",
         );
         await api.say(
           "lagvos",
           "Si el foro no se calla nunca, nunca morirá. Por eso lo escribo yo todo.",
         );
-        await api.say("stiles", "Un foro sin gente no es un foro. Es un archivo.");
-        await api.say("tute07011988", "Y los archivos se cierran. Te toca cierre de hilo.");
+        await api.say("stiles@preocupacion", "Un foro sin gente no es un foro. Es un archivo.");
+        await api.say("tute07011988@alegria", "Y los archivos se cierran. Te toca cierre de hilo.");
         await api.say("lagvos", "Entonces os resumiré en una línea. Y la línea dirá: fin.");
       },
       after: async (api) => {
@@ -68,11 +71,11 @@ export const nucleo: MapDef = {
         api.sfx("portal");
         await api.flash("#ffffff");
         await api.say(
-          "xboss",
+          "xboss@preocupacion",
           "Se ha ido. Los servidores vuelven a esperar a que alguien escriba.",
         );
         await api.say("novato", "...");
-        await api.say("stiles", "Eso, novato. Ya tienes tu primer post.");
+        await api.say("stiles@alegria", "Eso, novato. Ya tienes tu primer post.");
         await api.fadeOut(2);
         await api.ending();
       },
@@ -82,9 +85,21 @@ export const nucleo: MapDef = {
   saves: [{ x: 14, y: 12 }],
   triggers: [],
   onEnter: async (api) => {
-    if (api.flag("nucleo-intro")) return;
+    const repaired = api.flag("repaired");
+    if (api.flag("nucleo-intro") && (!repaired || api.flag("nucleo-repaired"))) return;
     api.setFlag("nucleo-intro");
+    if (repaired) api.setFlag("nucleo-repaired");
     await api.wait(0.4);
+    if (repaired || timeline(api.state) === "open")
+      return api.say(
+        "xboss",
+        "La terminal de abajo a la izquierda está recibiendo un mensaje. Puedes leerlo antes de acercarte a Lagvos.",
+      );
+    if (timeline(api.state) === "closed")
+      return api.say(
+        null,
+        "Un único mensaje sigue intentando salir de la cola. Antigüedad: 31 años.",
+      );
     await api.say(
       null,
       "Miles de pantallas muestran el mismo hilo de 2005, actualizándose sin parar.",

@@ -17,6 +17,19 @@ The engine (`src/`) reads only what this file lists. The art pipeline (`art/`, `
 - `bun run art` turns each source into a Lua script in `.art-build/` (gitignored), runs Aseprite in batch mode, saves the editable file to `art/aseprite/<group>/<id>.aseprite` and exports the sheet to `public/assets/<group>/<id>.png` plus `<id>.json` (Aseprite `json-array` with `--list-tags`).
 - Aseprite: `C:\Program Files (x86)\Steam\steamapps\common\Aseprite\Aseprite.exe` (1.3.18). Override with `ASEPRITE_PATH`.
 
+### Manual retouches and test exports
+
+- `bun run art [groups...]` first renders each requested group into a temporary staging directory, then checks `art/aseprite/<group>/*.aseprite` against the last generated hashes in `.art-build/protect/<group>.json`. If an original differs from both the staged copy and the manifest, the build warns and asks `[s/N]` before replacing anything. Enter/N or closing stdin cancels that group: its originals and `public/assets/<group>` stay untouched. Other clean groups still regenerate.
+- `--force` (or `-y`) accepts overwriting detected edits without prompting. `--out <dir>` writes the full result (`art/aseprite`, `public/assets`, extra files such as `art/TILES.md`) under `<dir>` and never touches the project outputs; a new or empty directory is valid:
+  - Preview a source change: `bun scripts/build-art.ts tiles --out .art-build/preview`
+  - Compare `public/assets/tiles/*.png` there with the current files before rebuilding the project.
+- If `.art-build/protect/` is missing (for example after `rm -rf .art-build`), detection falls back to comparing each existing original byte-for-byte with a freshly staged copy, so manual edits are still caught on the first run. On that first run, a source change without a manifest also differs and is reported as a candidate; confirm with `s` or `--force`.
+- To keep a manual retouch made in Aseprite:
+  1. Make the change in `art/aseprite/<group>/<id>.aseprite` and save. Running `bun run art <group>` warns; cancel (Enter/N) to preserve the file.
+  2. Translate the change back into the palette/ASCII grid in `art/src/` (the source of truth), for example `art/src/tiles/<set>.ts`.
+  3. Export to a test destination with `bun scripts/build-art.ts <group> --out <empty-dir>` and compare the PNG with the edited original.
+  4. Once it matches, run `bun scripts/build-art.ts <group>` and confirm `s` (or use `--force`) to regenerate the canonical original and update its manifest.
+
 ## Characters: `public/assets/chars/<id>.png|json`
 
 - Frame 16x32. Feet touch the bottom row; the sprite origin is bottom center.

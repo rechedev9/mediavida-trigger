@@ -11,7 +11,19 @@ type Settings = {
   windowTheme: number;
   music: number;
   sfx: number;
+  reducedMotion: boolean;
 };
+
+/** System preference used only when a save has no stored choice yet. */
+function prefersReducedMotion(): boolean {
+  try {
+    return (
+      typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches
+    );
+  } catch {
+    return false;
+  }
+}
 
 export type GameState = {
   heroName: string;
@@ -50,7 +62,13 @@ export function newGame(): GameState {
     y: 19,
     dir: "up",
     playtime: 0,
-    settings: { battleMode: "wait", windowTheme: 0, music: 0.6, sfx: 0.8 },
+    settings: {
+      battleMode: "wait",
+      windowTheme: 0,
+      music: 0.6,
+      sfx: 0.8,
+      reducedMotion: prefersReducedMotion(),
+    },
   };
 }
 
@@ -76,12 +94,6 @@ export function flag(s: GameState, name: string): number {
 
 export function setFlag(s: GameState, name: string, value = 1): void {
   s.flags[name] = value;
-}
-
-export function addItem(s: GameState, id: string, n = 1): void {
-  const next = (s.items[id] ?? 0) + n;
-  if (next <= 0) delete s.items[id];
-  else s.items[id] = Math.min(99, next);
 }
 
 export function restoreAll(s: GameState): void {
@@ -162,6 +174,8 @@ export function parseSave(text: string): GameState | null {
       windowTheme: num(st.windowTheme),
       music: num(st.music, base.settings.music),
       sfx: num(st.sfx, base.settings.sfx),
+      reducedMotion:
+        typeof st.reducedMotion === "boolean" ? st.reducedMotion : base.settings.reducedMotion,
     },
   };
 }

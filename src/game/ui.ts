@@ -1,13 +1,36 @@
 import { playSfx } from "../audio/audio";
 import { getSheet } from "../engine/assets";
-import { drawFrame, drawText, drawWindow, LINE_H, tagFrame } from "../engine/gfx";
+import {
+  currentWindowTheme,
+  drawFrame,
+  drawText,
+  drawWindow,
+  LINE_H,
+  tagFrame,
+} from "../engine/gfx";
 import { wasPressed, wasRepeated } from "../engine/input";
 
 export type MenuItem = { label: string; right?: string; enabled?: boolean; icon?: string };
 
 export type MenuResult = "confirm" | "cancel" | null;
 
-const DISABLED = "#787078";
+/** Readable on the lightest stop of every window theme (>= 4.5:1). */
+const DISABLED_COLOR = "#d4ccd4";
+const TEXT_COLOR = "#f8f8f8";
+const MUTED_COLOR = "#a8a0b8";
+
+const MARKER_SIZE = 4;
+
+function drawDisabledMarker(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+  // A pixel cross in the cell's right gutter: a shape cue in addition to colour.
+  ctx.fillStyle = DISABLED_COLOR;
+  ctx.fillRect(x, y, 1, 1);
+  ctx.fillRect(x + 3, y, 1, 1);
+  ctx.fillRect(x + 1, y + 1, 2, 1);
+  ctx.fillRect(x + 1, y + 2, 2, 1);
+  ctx.fillRect(x, y + 3, 1, 1);
+  ctx.fillRect(x + 3, y + 3, 1, 1);
+}
 
 export function drawCursor(
   ctx: CanvasRenderingContext2D,
@@ -83,21 +106,34 @@ export class ListMenu {
     const colW = this.opts.colWidth ?? Math.floor((r.w - 24) / cols);
     const start = this.top * cols;
     const end = Math.min(this.items.length, start + this.opts.rows * cols);
+    const accent = currentWindowTheme().tint;
     for (let i = start; i < end; i++) {
       const it = this.items[i];
       if (!it) continue;
       const k = i - start;
       const x = r.x + 20 + (k % cols) * colW;
       const y = r.y + 6 + Math.floor(k / cols) * LINE_H;
-      const color = it.enabled === false ? DISABLED : "#f8f8f8";
+      const disabled = it.enabled === false;
+      const active = focused && i === this.index && !disabled;
+      const color = disabled ? DISABLED_COLOR : active ? accent : TEXT_COLOR;
       drawText(ctx, it.label, { x, y, color });
       if (it.right) drawText(ctx, it.right, { x: x + colW - 8, y, color, align: "right" });
+      // The marker ends one pixel before the cell edge, clear of the label, value and cursor.
+      if (disabled) {
+        drawDisabledMarker(ctx, x + colW - MARKER_SIZE - 1, y + (LINE_H - MARKER_SIZE) / 2);
+      }
       if (i === this.index && focused) drawCursor(ctx, { x, y, t: this.t });
     }
     // Scroll arrows sit on the frame, centered, so they never touch a value column.
     const cx = r.x + r.w / 2;
-    if (this.top > 0) drawText(ctx, "^", { x: cx, y: r.y - 2, align: "center", color: "#f8c060" });
+    if (this.top > 0)
+      drawText(ctx, "^", { x: cx, y: r.y - 2, align: "center", color: MUTED_COLOR });
     if (end < this.items.length)
-      drawText(ctx, "v", { x: cx, y: r.y + r.h - 9, align: "center", color: "#f8c060" });
+      drawText(ctx, "v", {
+        x: cx,
+        y: r.y + r.h - 9,
+        align: "center",
+        color: MUTED_COLOR,
+      });
   }
 }

@@ -2,6 +2,7 @@ import { playSfx, setVolume } from "../audio/audio";
 import { itemDef } from "../data/items";
 import { heroText, memberDef, memberName } from "../data/party";
 import { techDef } from "../data/techs";
+import { timeline } from "../data/timeline";
 import { ELEMENT_NAMES, STAT_NAMES, type Stats, type TechDef } from "../data/types";
 import {
   drawText,
@@ -16,13 +17,59 @@ import type { Scene } from "../engine/scene";
 import { healAmount, maxHp, maxMp, memberStats, xpToNext } from "./combat";
 import { game } from "./game";
 import { drawFace } from "./sprites";
-import { addItem, type MemberState } from "./state";
+import { addItem } from "./inventory";
+import type { GameState, MemberState } from "./state";
 import { drawCursor, ListMenu } from "./ui";
 
 type Mode = "main" | "items" | "who" | "techs" | "status" | "order" | "options";
 type WhoFor = "item" | "techs" | "status" | "tech-use";
 
 const MAIN = ["Objetos", "Técnicas", "Estado", "Formación", "Opciones", "Cerrar"];
+const OPTION_COUNT = 5;
+
+export function currentObjective(state: GameState): string | null {
+  const f = state.flags;
+  if (f.lagvos || f.answered || f.eternal) return null;
+  const route = timeline(state);
+  if (!route) {
+    if (f["lan-boss"]) return f["timeline-pending"] ? "Habla con el Viejo Mod en la LAN." : null;
+    if (f["lan-intro"]) return "Busca al troll del escenario.";
+    if (!f.stiles || f.portal1) return null;
+    return f.tute ? "Visita la Sede al norte." : "Saluda a tute en la feria.";
+  }
+  if (route === "copy" || route === "trace") {
+    if (f.repaired) return "Usa la terminal del Núcleo.";
+    if (!f.record) return "Busca a hda en 2011.";
+    if (!state.items["maquina-bump"]) return "Busca la pieza del Banhammer.";
+    return "Vuelve al Viejo Mod de la LAN.";
+  }
+  if (route === "open" && !f.relay) {
+    if (f["lista-jastro"]) {
+      if (!f["firma-kaos"] && !f["firma-hda"]) return "Pide firmas a Kaos y a hda.";
+      if (!f["firma-kaos"]) return "Pide la firma de Kaos.";
+      if (!f["firma-hda"]) return "Pide la firma de hda.";
+      return "Lleva la lista a Jastro.";
+    }
+    if (f["oro-intro"] && !f["oro-boss"]) return "Busca a Jastro al noroeste del puente.";
+  }
+  if (f["futuro-intro"]) {
+    if (route === "closed" && !f.xboss) return "Ve a las terminales del norte.";
+    if (f.xboss && !f["cueva-intro"] && !f["nucleo-intro"]) return "Baja por la trampilla.";
+    return null;
+  }
+  if (f["oro-boss"]) return "Usa el portal de abajo en el Fin.";
+  if (f["mafia-open"]) return "Entra en la mansión.";
+  if (f["oro-intro"]) {
+    if (!f.don_verde) return "Busca a Don_Verde al oeste.";
+    if (!f.cryoned) return "Busca a Cryoned al este.";
+    return null;
+  }
+  if (f["fin-intro"]) return "Viaja a 2011.";
+  return f["lan-boss"] ? "Sal por la puerta de abajo." : null;
+}
+
+export const TARGET_CONTEXT_RECT = { x: 92, y: 4, w: 160, h: 116 } as const;
+export const TARGET_PICKER_RECT = { x: 92, y: 124, w: 160, h: 96 } as const;
 
 function formatTime(seconds: number): string {
   const m = Math.floor(seconds / 60);
@@ -288,8 +335,8 @@ export class MenuScene implements Scene {
   private updateOptions(): void {
     const st = game.state.settings;
     const prev = this.option;
-    if (wasRepeated("down")) this.option = (this.option + 1) % 4;
-    if (wasRepeated("up")) this.option = (this.option + 3) % 4;
+    if (wasRepeated("down")) this.option = (this.option + 1) % OPTION_COUNT;
+    if (wasRepeated("up")) this.option = (this.option + OPTION_COUNT - 1) % OPTION_COUNT;
     if (prev !== this.option) playSfx("cursor");
     const d =
       (wasRepeated("right") ? 1 : 0) -
@@ -304,6 +351,7 @@ export class MenuScene implements Scene {
       }
       if (this.option === 2) st.music = clamp01(st.music + d * 0.1);
       if (this.option === 3) st.sfx = clamp01(st.sfx + d * 0.1);
+      if (this.option === 4) st.reducedMotion = !st.reducedMotion;
       setVolume(st.music, st.sfx);
     }
     if (wasPressed("cancel")) {
@@ -323,16 +371,17 @@ export class MenuScene implements Scene {
     drawText(ctx, String(game.state.karma), { x: 80, y: 178, align: "right" });
     drawText(ctx, "Tiempo", { x: 12, y: 192, color: "#a8a0b8" });
     drawText(ctx, formatTime(game.state.playtime), { x: 80, y: 204, align: "right" });
-    if (this.mode === "items" || (this.mode === "who" && this.whoFor === "item"))
-      this.drawItems(ctx);
-    else if (this.mode === "techs" || (this.mode === "who" && this.whoFor === "tech-use"))
-      this.drawTechs(ctx);
+    if (this.mode === "items") this.drawItems(ctx);
+    else if (this.mode === "techs") this.drawTechs(ctx);
+    else if (this.mode === "who" && (this.whoFor === "item" || this.whoFor === "tech-use"))
+      this.drawTargetContext(ctx);
     else if (this.mode === "status") this.drawStatus(ctx);
     else if (this.mode === "options") this.drawOptions(ctx);
     else this.drawParty(ctx);
     if (this.mode === "who" && (this.whoFor === "item" || this.whoFor === "tech-use"))
       this.drawPartyPicker(ctx);
-    if (this.message) this.drawNote(ctx, this.message);
+    const note = this.mode === "main" ? currentObjective(game.state) : this.message;
+    if (note) this.drawNote(ctx, note);
   }
 
   private drawParty(ctx: CanvasRenderingContext2D): void {
@@ -368,20 +417,50 @@ export class MenuScene implements Scene {
       .forEach((line, i) => drawText(ctx, line, { x: 12, y: 98 + i * LINE_H }));
   }
 
+  private drawTargetContext(ctx: CanvasRenderingContext2D): void {
+    const r = TARGET_CONTEXT_RECT;
+    drawWindow(ctx, r);
+    const x = r.x + 8;
+    const width = r.w - 16;
+    if (this.whoFor === "item") {
+      const item = itemDef(this.pendingItem ?? "");
+      if (!item) return;
+      drawText(ctx, "Usar objeto", { x, y: r.y + 6, color: "#f8c060" });
+      drawText(ctx, item.name, { x, y: r.y + 20 });
+      wrapText(item.desc, width)
+        .slice(0, 4)
+        .forEach((line, i) => drawText(ctx, line, { x, y: r.y + 36 + i * LINE_H }));
+      const count = game.state.items[item.id] ?? 0;
+      drawText(ctx, `Tienes x${count}`, { x, y: r.y + r.h - 20, color: "#a8a0b8" });
+      return;
+    }
+    const tech = this.pendingTech;
+    if (!tech) return;
+    drawText(ctx, "Usar técnica", { x, y: r.y + 6, color: "#f8c060" });
+    drawText(ctx, tech.name, { x, y: r.y + 20 });
+    wrapText(heroText(tech.desc), width)
+      .slice(0, 4)
+      .forEach((line, i) => drawText(ctx, line, { x, y: r.y + 36 + i * LINE_H }));
+    const el = tech.element ? ELEMENT_NAMES[tech.element] : "Físico";
+    drawText(ctx, `${el}  PM ${tech.mp}`, { x, y: r.y + r.h - 20, color: "#a8a0b8" });
+  }
+
   private drawPartyPicker(ctx: CanvasRenderingContext2D): void {
-    drawWindow(ctx, { x: 120, y: 124, w: 132, h: 96 });
+    const r = TARGET_PICKER_RECT;
+    drawWindow(ctx, r);
+    const x = r.x + 20;
     this.members.forEach((m, i) => {
-      const y = 130 + i * LINE_H;
-      drawText(ctx, memberName(m.id), { x: 138, y, color: m.hp <= 0 ? "#f86060" : "#f8f8f8" });
-      drawText(ctx, String(m.hp), { x: 244, y, align: "right" });
-      if (i === this.who) drawCursor(ctx, { x: 138, y, t: this.t });
+      const y = r.y + 6 + i * LINE_H;
+      drawText(ctx, memberName(m.id), { x, y, color: m.hp <= 0 ? "#f86060" : "#f8f8f8" });
+      drawText(ctx, String(m.hp), { x: r.x + r.w - 8, y, align: "right" });
+      if (i === this.who) drawCursor(ctx, { x, y, t: this.t });
     });
   }
 
   private drawItems(ctx: CanvasRenderingContext2D): void {
     this.list.draw(ctx, { x: 92, y: 4, w: 160, h: 122 }, this.mode === "items");
     const item = itemDef(this.itemIds[this.list.index] ?? "");
-    if (item && this.mode !== "who") {
+    if (item) {
       drawWindow(ctx, { x: 92, y: 128, w: 160, h: 40 });
       wrapText(item.desc, 144)
         .slice(0, 2)
@@ -392,7 +471,7 @@ export class MenuScene implements Scene {
   private drawTechs(ctx: CanvasRenderingContext2D): void {
     this.list.draw(ctx, { x: 92, y: 4, w: 160, h: 122 }, this.mode === "techs");
     const tech = this.techs[this.list.index];
-    if (tech && this.mode === "techs") {
+    if (tech) {
       const lines = wrapText(heroText(tech.desc), 144).slice(0, 2);
       drawWindow(ctx, { x: 92, y: 128, w: 160, h: 38 + lines.length * LINE_H });
       lines.forEach((line, i) => drawText(ctx, line, { x: 100, y: 134 + i * LINE_H }));
@@ -444,13 +523,14 @@ export class MenuScene implements Scene {
 
   private drawOptions(ctx: CanvasRenderingContext2D): void {
     const st = game.state.settings;
-    drawWindow(ctx, { x: 92, y: 4, w: 160, h: 80 });
+    drawWindow(ctx, { x: 92, y: 4, w: 160, h: 96 });
     const theme = WINDOW_THEMES[st.windowTheme]?.name ?? "";
     const rows: [string, string][] = [
       ["Combate", st.battleMode === "wait" ? "Espera" : "Activo"],
       ["Ventana", theme],
       ["Música", `${Math.round(st.music * 10)}`],
       ["Efectos", `${Math.round(st.sfx * 10)}`],
+      ["Movimiento", st.reducedMotion ? "Reducido" : "Normal"],
     ];
     rows.forEach(([label, value], i) => {
       const y = 12 + i * 16;
@@ -458,12 +538,14 @@ export class MenuScene implements Scene {
       drawText(ctx, value, { x: 244, y, align: "right", color: "#f8c060" });
       if (i === this.option) drawCursor(ctx, { x: 112, y, t: this.t });
     });
-    drawWindow(ctx, { x: 92, y: 88, w: 160, h: 60 });
+    drawWindow(ctx, { x: 92, y: 100, w: 160, h: 56 });
     const help =
-      st.battleMode === "wait"
-        ? ["El tiempo se para", "mientras eliges."]
-        : ["El tiempo no se para", "nunca."];
-    help.forEach((line, i) => drawText(ctx, line, { x: 100, y: 96 + i * 12 }));
+      this.option === 4
+        ? ["Sin sacudidas", "ni destellos fuertes."]
+        : st.battleMode === "wait"
+          ? ["El tiempo se para", "mientras eliges."]
+          : ["El tiempo no se para", "nunca."];
+    help.forEach((line, i) => drawText(ctx, line, { x: 100, y: 108 + i * 12 }));
   }
 }
 

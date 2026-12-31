@@ -57,6 +57,8 @@ async function preload(ctx: CanvasRenderingContext2D): Promise<void> {
     loadSheet("ui/logo"),
     ...chars.map((id) => loadSheet(`chars/${id}`)),
     ...chars.map((id) => loadPlainImage(`faces/${id}`)),
+    // Named boss bust in faces/ that is not a field character sheet.
+    loadPlainImage("faces/gran-troll"),
     ...Object.keys(ENEMIES).map((id) => loadSheet(`enemies/${id}`)),
     ...FX.map((id) => loadSheet(`fx/${id}`)),
   ];

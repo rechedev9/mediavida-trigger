@@ -15,16 +15,22 @@ const tinted = new Map<string, HTMLCanvasElement>();
 export const LINE_H = 12;
 
 export const WINDOW_THEMES = [
-  { name: "Mediavida", top: "#583018", bottom: "#200c08", tint: "#f88820" },
-  { name: "Clásico", top: "#2850a8", bottom: "#081850", tint: "#ffffff" },
-  { name: "Noche", top: "#383848", bottom: "#101018", tint: "#a8a8c8" },
-  { name: "Bosque", top: "#286030", bottom: "#082010", tint: "#c8f0a0" },
+  { name: "Mediavida", top: "#301a0e", bottom: "#180a05", tint: "#f88820" },
+  { name: "Clásico", top: "#142a58", bottom: "#08142e", tint: "#ffffff" },
+  { name: "Noche", top: "#1e1e28", bottom: "#0c0c14", tint: "#a8a8c8" },
+  { name: "Bosque", top: "#143018", bottom: "#081a0c", tint: "#c8f0a0" },
 ] as const;
 
-let windowTheme = 0;
+export type WindowTheme = (typeof WINDOW_THEMES)[number];
+
+let windowThemeIndex = 0;
 
 export function setWindowTheme(i: number): void {
-  windowTheme = ((i % WINDOW_THEMES.length) + WINDOW_THEMES.length) % WINDOW_THEMES.length;
+  windowThemeIndex = ((i % WINDOW_THEMES.length) + WINDOW_THEMES.length) % WINDOW_THEMES.length;
+}
+
+export function currentWindowTheme(): WindowTheme {
+  return WINDOW_THEMES[windowThemeIndex] ?? WINDOW_THEMES[0];
 }
 
 /** Call after loading `ui/font` image and `ui/font.json`. */
@@ -142,47 +148,59 @@ export function wrapText(text: string, maxWidth: number): string[] {
   return out;
 }
 
+/** Thickness of the pixel bevel drawn around every window. */
+export const WINDOW_BORDER = 3;
+
+function mixHex(a: string, b: string, t: number): string {
+  const pa = Number.parseInt(a.slice(1), 16);
+  const pb = Number.parseInt(b.slice(1), 16);
+  const channel = (shift: number): number => {
+    const ca = (pa >> shift) & 255;
+    const cb = (pb >> shift) & 255;
+    return Math.round(ca + (cb - ca) * t);
+  };
+  return `#${[16, 8, 0].map((s) => channel(s).toString(16).padStart(2, "0")).join("")}`;
+}
+
+/**
+ * Theme-matched window: gradient interior and a 3px bevel that leaves the
+ * cursor gutter, notes and seven-row pickers inside the frame. The accent
+ * (`tint`) is not used here so it stays reserved for the active element.
+ */
 export function drawWindow(
   ctx: CanvasRenderingContext2D,
   r: { x: number; y: number; w: number; h: number },
 ): void {
-  const theme = WINDOW_THEMES[windowTheme] ?? WINDOW_THEMES[0];
+  const theme = currentWindowTheme();
   const x = Math.round(r.x);
   const y = Math.round(r.y);
-  const grad = ctx.createLinearGradient(0, y, 0, y + r.h);
+  const w = Math.round(r.w);
+  const h = Math.round(r.h);
+  const grad = ctx.createLinearGradient(0, y, 0, y + h);
   grad.addColorStop(0, theme.top);
   grad.addColorStop(1, theme.bottom);
   ctx.fillStyle = grad;
-  ctx.fillRect(x + 2, y + 2, r.w - 4, r.h - 4);
-  const frame = getImage("ui/window");
-  if (frame && frame.width >= 24) {
-    nineSliceBorder(ctx, { img: frame, x, y, w: r.w, h: r.h });
-    return;
-  }
-  ctx.strokeStyle = "#f8f0e0";
-  ctx.lineWidth = 1;
-  ctx.strokeRect(x + 1.5, y + 1.5, r.w - 3, r.h - 3);
-  ctx.strokeStyle = "#100808";
-  ctx.strokeRect(x + 0.5, y + 0.5, r.w - 1, r.h - 1);
-}
-
-function nineSliceBorder(
-  ctx: CanvasRenderingContext2D,
-  o: { img: HTMLImageElement; x: number; y: number; w: number; h: number },
-): void {
-  const s = 8;
-  const { img, x, y, w, h } = o;
-  const piece = (sx: number, sy: number, dx: number, dy: number, dw: number, dh: number): void => {
-    if (dw > 0 && dh > 0) ctx.drawImage(img, sx * s, sy * s, s, s, dx, dy, dw, dh);
-  };
-  piece(0, 0, x, y, s, s);
-  piece(2, 0, x + w - s, y, s, s);
-  piece(0, 2, x, y + h - s, s, s);
-  piece(2, 2, x + w - s, y + h - s, s, s);
-  piece(1, 0, x + s, y, w - 2 * s, s);
-  piece(1, 2, x + s, y + h - s, w - 2 * s, s);
-  piece(0, 1, x, y + s, s, h - 2 * s);
-  piece(2, 1, x + w - s, y + s, s, h - 2 * s);
+  ctx.fillRect(x, y, w, h);
+  const outer = mixHex(theme.bottom, "#000000", 0.55);
+  const light = mixHex(theme.top, "#ffffff", 0.4);
+  const shadow = mixHex(theme.bottom, "#000000", 0.3);
+  const inner = mixHex(theme.bottom, "#000000", 0.4);
+  ctx.fillStyle = outer;
+  ctx.fillRect(x, y, w, 1);
+  ctx.fillRect(x, y + h - 1, w, 1);
+  ctx.fillRect(x, y + 1, 1, h - 2);
+  ctx.fillRect(x + w - 1, y + 1, 1, h - 2);
+  ctx.fillStyle = light;
+  ctx.fillRect(x + 1, y + 1, w - 2, 1);
+  ctx.fillRect(x + 1, y + 2, 1, h - 3);
+  ctx.fillStyle = shadow;
+  ctx.fillRect(x + 1, y + h - 2, w - 2, 1);
+  ctx.fillRect(x + w - 2, y + 2, 1, h - 3);
+  ctx.fillStyle = inner;
+  ctx.fillRect(x + 2, y + 2, w - 4, 1);
+  ctx.fillRect(x + 2, y + h - 3, w - 4, 1);
+  ctx.fillRect(x + 2, y + 3, 1, h - 6);
+  ctx.fillRect(x + w - 3, y + 3, 1, h - 6);
 }
 
 export type FrameOptions = {

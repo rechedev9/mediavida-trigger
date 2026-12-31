@@ -213,6 +213,154 @@
         56
       ],
       "fps": 2
+    },
+    "rack-off": {
+      "index": 57,
+      "solid": true
+    },
+    "rack-bot": {
+      "index": 58,
+      "solid": true,
+      "frames": [
+        58,
+        59,
+        60,
+        61
+      ],
+      "fps": 8
+    },
+    "rack-archive": {
+      "index": 62,
+      "solid": true,
+      "frames": [
+        62,
+        63
+      ],
+      "fps": 1
+    },
+    "rack-human": {
+      "index": 64,
+      "solid": true,
+      "frames": [
+        64,
+        65,
+        66,
+        67,
+        68,
+        69
+      ],
+      "fps": 2
+    },
+    "screen-off": {
+      "index": 70,
+      "solid": true
+    },
+    "screen-bot": {
+      "index": 71,
+      "solid": true,
+      "frames": [
+        71,
+        72,
+        73,
+        74
+      ],
+      "fps": 8
+    },
+    "screen-archive": {
+      "index": 75,
+      "solid": true,
+      "frames": [
+        75,
+        76
+      ],
+      "fps": 1
+    },
+    "screen-human": {
+      "index": 77,
+      "solid": true,
+      "frames": [
+        77,
+        78,
+        79,
+        80,
+        81,
+        82
+      ],
+      "fps": 2
+    },
+    "terminal-off": {
+      "index": 83,
+      "solid": true
+    },
+    "terminal-bot": {
+      "index": 84,
+      "solid": true,
+      "frames": [
+        84,
+        85,
+        86,
+        87
+      ],
+      "fps": 8
+    },
+    "terminal-archive": {
+      "index": 88,
+      "solid": true,
+      "frames": [
+        88,
+        89
+      ],
+      "fps": 1
+    },
+    "terminal-human": {
+      "index": 90,
+      "solid": true,
+      "frames": [
+        90,
+        91,
+        92,
+        93,
+        94,
+        95
+      ],
+      "fps": 2
+    },
+    "light-off": {
+      "index": 96,
+      "solid": false
+    },
+    "light-bot": {
+      "index": 97,
+      "solid": false,
+      "frames": [
+        97,
+        98,
+        99,
+        100
+      ],
+      "fps": 8
+    },
+    "light-archive": {
+      "index": 101,
+      "solid": false,
+      "frames": [
+        101,
+        102
+      ],
+      "fps": 1
+    },
+    "light-human": {
+      "index": 103,
+      "solid": false,
+      "frames": [
+        103,
+        104,
+        105,
+        106,
+        107,
+        108
+      ],
+      "fps": 2
     }
   }
 }

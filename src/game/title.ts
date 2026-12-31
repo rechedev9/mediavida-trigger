@@ -7,6 +7,26 @@ import { fadeTo } from "./game";
 import { loadGame } from "./state";
 import { ListMenu } from "./ui";
 
+/** The title fade takes this long; the menu reveals during its final stretch. */
+const TITLE_FADE_SECONDS = 0.8;
+const MENU_REVEAL_START = 0.5;
+
+/**
+ * Starts at the first row below the clock's visible arc: the ring (centre y 98,
+ * outer radius 75) is covered by the skyline from y 172, and ends before the footer.
+ */
+export const TITLE_MENU_RECT = { x: 70, y: 172, w: 116, h: 40 } as const;
+export const TITLE_FOOTER_Y = 212;
+
+/** Eased opacity of the title menu, coordinated with the fade-in. */
+export function titleMenuAlpha(t: number): number {
+  const k = Math.max(
+    0,
+    Math.min(1, (t - MENU_REVEAL_START) / (TITLE_FADE_SECONDS - MENU_REVEAL_START)),
+  );
+  return 1 - (1 - k) * (1 - k);
+}
+
 export class TitleScene implements Scene {
   readonly transparent = false;
   private t = 0;
@@ -26,12 +46,12 @@ export class TitleScene implements Scene {
   onEnter(): void {
     playMusic("title");
     setWindowTheme(0);
-    void fadeTo({ alpha: 0, seconds: 0.8 });
+    void fadeTo({ alpha: 0, seconds: TITLE_FADE_SECONDS });
   }
 
   update(dt: number): void {
     this.t += dt;
-    if (this.busy || this.t < 0.8) return;
+    if (this.busy || this.t < TITLE_FADE_SECONDS) return;
     if (this.menu.update(dt) !== "confirm") return;
     this.busy = true;
     const load = this.menu.index === 1;
@@ -61,10 +81,16 @@ export class TitleScene implements Scene {
         color: "#f88820",
       });
     }
-    if (this.t > 0.8) this.menu.draw(ctx, { x: 70, y: 138, w: 116, h: 40 });
+    const menuAlpha = titleMenuAlpha(this.t);
+    if (menuAlpha > 0) {
+      ctx.save();
+      ctx.globalAlpha *= menuAlpha;
+      this.menu.draw(ctx, TITLE_MENU_RECT);
+      ctx.restore();
+    }
     drawText(ctx, "1999 - 2026  Juego de fans", {
       x: SCREEN_W / 2,
-      y: 204,
+      y: TITLE_FOOTER_Y,
       align: "center",
       color: "#a8a0b8",
     });

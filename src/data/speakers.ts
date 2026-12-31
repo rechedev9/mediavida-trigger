@@ -3,6 +3,7 @@ import { memberName, PARTY } from "./party";
 export type Speaker = { name: string; face: string | null; color: string };
 
 const NPCS: Record<string, Speaker> = {
+  "gran-troll": { name: "Gran Troll", face: "gran-troll", color: "#ff9060" },
   "viejo-mod": { name: "El Viejo Mod", face: "npc-viejo-mod", color: "#a8a8b0" },
   kabraxis: { name: "Kabraxis", face: "npc-kabraxis", color: "#c89058" },
   jastro: { name: "Jastro", face: "npc-jastro", color: "#5888c8" },

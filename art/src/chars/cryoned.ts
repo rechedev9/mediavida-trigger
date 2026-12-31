@@ -82,6 +82,16 @@ export const CRYONED: CharDef = {
   ],
   acc: [
     {
+      // Three tall spikes above the crown: spiky blond hair reads in every pose.
+      anchor: "head",
+      views: {
+        down: ["..oHo..oIo..oHo.", "...H.....I.HH..."],
+        up: ["..oHo..oIo..oHo.", "...H.....I.HH..."],
+        side: ["....oHo.oIo.oHo.", ".....H...I...H.."],
+      },
+      at: { down: [0, -1], up: [0, -1], side: [0, -1] },
+    },
+    {
       anchor: "head",
       views: {
         down: ["..oooo..oooo..", "hoawaaooawaaoh", "hoaaaboobaaaoh", "..oooo..oooo.."],
@@ -89,6 +99,63 @@ export const CRYONED: CharDef = {
         side: [".oooo.......", "oawaaohhhhhh", "oaaabo......", ".oooo......."],
       },
       at: { down: [1, 5], up: [0, 7], side: [0, 5] },
+    },
+    {
+      // Wrench hanging from the tool belt at the right hip: breaks the torso profile.
+      anchor: "body",
+      bodies: [
+        "down-idle",
+        "down-step-l",
+        "down-step-r",
+        "up-idle",
+        "up-step-l",
+        "up-step-r",
+        "side-idle",
+        "side-step-a",
+        "side-pass",
+        "side-step-b",
+        "cast-1",
+        "cast-2",
+        "victory-1",
+        "victory-2",
+        "attack-1",
+        "attack-2",
+        "attack-3",
+        "hurt",
+      ],
+      views: {
+        down: [
+          "..............oo",
+          "..............ao",
+          "..............bo",
+          "..............bo",
+          ".............oao",
+          ".............oao",
+          ".............oao",
+          ".............ooo",
+        ],
+        up: [
+          "..............oo",
+          "..............ao",
+          "..............bo",
+          "..............bo",
+          ".............oao",
+          ".............oao",
+          ".............oao",
+          ".............ooo",
+        ],
+        side: [
+          "................",
+          ".............oo.",
+          ".............ao.",
+          ".............bo.",
+          "............oao.",
+          "............oao.",
+          "............oao.",
+          "............ooo.",
+        ],
+      },
+      at: { down: [0, 20], up: [0, 20], side: [0, 20] },
     },
   ],
   weapon: [

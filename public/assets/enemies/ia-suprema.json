@@ -24,7 +24,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 80, "h": 80 },
     "sourceSize": { "w": 80, "h": 80 },
-    "duration": 180
+    "duration": 120
    },
    {
     "filename": "ia-suprema 3.aseprite",
@@ -33,7 +33,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 80, "h": 80 },
     "sourceSize": { "w": 80, "h": 80 },
-    "duration": 300
+    "duration": 360
    },
    {
     "filename": "ia-suprema 4.aseprite",
@@ -47,7 +47,7 @@
  ],
  "meta": {
   "app": "https://www.aseprite.org/",
-  "version": "1.3.18.6-x64",
+  "version": "1.3.18.7-x64",
   "image": "ia-suprema.png",
   "format": "I8",
   "size": { "w": 400, "h": 80 },

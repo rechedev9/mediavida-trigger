@@ -24,7 +24,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 72 },
     "sourceSize": { "w": 64, "h": 72 },
-    "duration": 180
+    "duration": 120
    },
    {
     "filename": "banhammer 3.aseprite",
@@ -33,7 +33,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 72 },
     "sourceSize": { "w": 64, "h": 72 },
-    "duration": 300
+    "duration": 360
    },
    {
     "filename": "banhammer 4.aseprite",
@@ -47,7 +47,7 @@
  ],
  "meta": {
   "app": "https://www.aseprite.org/",
-  "version": "1.3.18.6-x64",
+  "version": "1.3.18.7-x64",
   "image": "banhammer.png",
   "format": "I8",
   "size": { "w": 320, "h": 72 },

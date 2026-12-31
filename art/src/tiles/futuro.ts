@@ -1,4 +1,4 @@
-import type { TilesetDef } from "../types";
+import type { TileDef, TilesetDef } from "../types";
 import { COMMON_TILES } from "./common";
 
 // Ruined future, 2077: bunker walls, metal floors, screens and server racks.
@@ -877,5 +877,450 @@ export const FUTURO: TilesetDef = {
         ],
       ],
     },
+    ...futuroStateTiles(),
   ],
 };
+
+// Los cuatro futuros comparten silueta, pero no forma ni ritmo: apagado (inmóvil y oscuro),
+// tráfico automático (paquetes que avanzan a 8 fps), archivo protegido (candado con pulso lento)
+// y señal humana (cursor de escritura intermitente a 2 fps).
+function futuroStateTiles() {
+  return [
+    rackState(
+      "rack-off",
+      "Server rack powered down, blank dark screens",
+      [[rackOffPanel(), rackOffPanel()]],
+      undefined,
+    ),
+    rackState(
+      "rack-bot",
+      "Server rack flooded by automated traffic, marching packets",
+      botRackFrames(),
+      8,
+    ),
+    rackState(
+      "rack-archive",
+      "Protected archive rack, locked panels with a slow pulse",
+      archiveRackFrames(),
+      1,
+    ),
+    rackState("rack-human", "Server rack with a human signal, typing cursor", humanRackFrames(), 2),
+    screenState(
+      "screen-off",
+      "Dead wall monitor, blank dark screen",
+      [screenOffContent()],
+      undefined,
+    ),
+    screenState(
+      "screen-bot",
+      "Wall monitor flooded by automated traffic, scrolling packets",
+      botScreenFrames(),
+      8,
+    ),
+    screenState(
+      "screen-archive",
+      "Wall monitor showing a protected archive lock, slow pulse",
+      archiveScreenFrames(),
+      1,
+    ),
+    screenState("screen-human", "Wall monitor with a human typing cursor", humanScreenFrames(), 2),
+    terminalState(
+      "terminal-off",
+      "Control console powered down, dark screen",
+      [terminalOffContent()],
+      ["33"],
+      undefined,
+    ),
+    terminalState(
+      "terminal-bot",
+      "Control console flooded by automated traffic, scrolling rows",
+      botTerminalFrames(),
+      ["wg", "3g"],
+      8,
+    ),
+    terminalState(
+      "terminal-archive",
+      "Control console guarding a protected archive, lock icon",
+      archiveTerminalFrames(),
+      ["x3", "33"],
+      1,
+    ),
+    terminalState(
+      "terminal-human",
+      "Control console with a human typing cursor",
+      humanTerminalFrames(),
+      ["xw", "xw", "33", "xw", "xw", "33"],
+      2,
+    ),
+    lightState("light-off", "Floor panel switched off", [lightOffContent()], undefined),
+    lightState("light-bot", "Floor panel streaming automated traffic", botLightFrames(), 8),
+    lightState("light-archive", "Floor panel marking a protected archive", archiveLightFrames(), 1),
+    lightState("light-human", "Floor panel showing a human typing cursor", humanLightFrames(), 2),
+  ];
+}
+
+function shiftRow(row: string, steps: number): string {
+  const n = ((steps % row.length) + row.length) % row.length;
+  return n === 0 ? row : row.slice(-n) + row.slice(0, -n);
+}
+
+function rackGrid([top, bottom]: readonly [readonly string[], readonly string[]]): string[] {
+  return [
+    "qr333333333333ro",
+    "qr222222222222ro",
+    ...top.map((row) => `qr${row}ro`),
+    "qr222222222222ro",
+    "qr333333333333ro",
+    "qr222222222222ro",
+    ...bottom.map((row) => `qr${row}ro`),
+    "qr222222222222ro",
+    "qr333333333333ro",
+    "qrooooooooooooro",
+  ];
+}
+
+function rackState(
+  name: string,
+  desc: string,
+  frames: readonly (readonly [readonly string[], readonly string[]])[],
+  fps: number | undefined,
+): TileDef {
+  const grids = frames.map(rackGrid);
+  const grid = grids[0];
+  if (!grid) throw new Error(`${name}: sin cuadros`);
+  return grids.length === 1
+    ? { name, desc, solid: true, grid }
+    : { name, desc, solid: true, ...(fps === undefined ? {} : { fps }), frames: grids };
+}
+
+function rackLock(): readonly string[] {
+  return ["333wwwwww333", "333ww33ww333", "3wwwwwwwwww3", "3wwww33wwww3"];
+}
+
+function rackOffPanel() {
+  return ["333333333333", "333333333333", "333333333333", "333333333333"] as const;
+}
+
+function pulseRow(row: string, on: boolean): string {
+  return on ? `x${row.slice(1)}` : row;
+}
+
+function archiveRackFrames(): [readonly string[], readonly string[]][] {
+  const lock = rackLock();
+  const top = lock.map((row, i) => (i === 3 ? pulseRow(row, true) : row));
+  return [
+    [top, [...lock]],
+    [[...lock], [...lock]],
+  ];
+}
+
+function trafficRows(width: number, frames: number): string[][] {
+  const pattern = width === 12 ? "wwg3".repeat(3) : "wwg3".repeat(2);
+  return Array.from({ length: frames }, (_frame, f) =>
+    Array.from({ length: 4 }, (_row, r) => shiftRow(pattern, f + (r % 2) * 2)),
+  );
+}
+
+function botRackFrames(): [readonly string[], readonly string[]][] {
+  const rows = trafficRows(12, 4);
+  const out: [readonly string[], readonly string[]][] = [];
+  for (const row of rows) out.push([[...row], [...row]]);
+  return out;
+}
+
+function humanBayRow(textLen: number, cursorCol: number, cursorOn: boolean): string {
+  const row = Array<string>(12).fill("3");
+  for (let i = 0; i < textLen; i++) row[1 + i] = "p";
+  if (cursorOn) {
+    row[cursorCol] = "w";
+    row[cursorCol + 1] = "w";
+  }
+  return row.join("");
+}
+
+function humanBay(textLen: number, cursorCol: number, cursorOn: boolean): readonly string[] {
+  const line = humanBayRow(textLen, cursorCol, cursorOn);
+  return ["333333333333", line, line, "333333333333"];
+}
+
+function humanRackFrames(): [readonly string[], readonly string[]][] {
+  const steps: readonly [number, number, boolean][] = [
+    [2, 4, true],
+    [2, 4, false],
+    [3, 5, true],
+    [5, 7, true],
+    [6, 8, true],
+    [6, 8, false],
+  ];
+  return steps.map(([len, col, on], i) => {
+    const other = steps[(i + 2) % steps.length];
+    if (!other) throw new Error("Paso de rack humano fuera de rango");
+    return [humanBay(len, col, on), humanBay(other[0], other[1], other[2])];
+  });
+}
+
+function rowAt(rows: string[][], index: number): string[] {
+  const row = rows[index];
+  if (!row) throw new Error("Fila de pantalla fuera de rango");
+  return row;
+}
+
+function screenChassis(content: readonly string[]): string[] {
+  return [
+    "rppppppprppppppp",
+    "oooooooooooooooo",
+    ...content.map((row) => `o${row}o`),
+    "oorrrrrrrrrrrroo",
+    "oooooooooooooooo",
+    "2222222222222222",
+    "xooxxooxxooxxoox",
+    "3333333333333333",
+    "oooooooooooooooo",
+  ];
+}
+
+function screenState(
+  name: string,
+  desc: string,
+  frames: readonly (readonly string[])[],
+  fps: number | undefined,
+): TileDef {
+  const grids = frames.map(screenChassis);
+  const grid = grids[0];
+  if (!grid) throw new Error(`${name}: sin cuadros`);
+  return grids.length === 1
+    ? { name, desc, solid: true, grid }
+    : { name, desc, solid: true, ...(fps === undefined ? {} : { fps }), frames: grids };
+}
+
+function screenOffContent(): readonly string[] {
+  return Array.from({ length: 8 }, () => "33333333333333");
+}
+
+function botScreenFrames(): readonly string[][] {
+  const pattern = "wwg3ww3".repeat(2);
+  return Array.from({ length: 4 }, (_frame, f) =>
+    Array.from({ length: 8 }, (_row, r) => shiftRow(pattern, f + r)),
+  );
+}
+
+function screenLock(): readonly string[] {
+  return [
+    "3333wwwwww3333",
+    "3333ww33ww3333",
+    "3333ww33ww3333",
+    "33wwwwwwwwww33",
+    "33wwwwwwwwww33",
+    "33wwww33wwww33",
+    "33wwww33wwww33",
+    "33wwwwwwwwww33",
+  ];
+}
+
+function archiveScreenFrames(): readonly string[][] {
+  const lock = screenLock();
+  const lit = [...lock];
+  lit[7] = "3xwwwwwwwwww33";
+  return [lit, [...lock]];
+}
+
+function humanScreenRow(textLen: number, cursorCol: number, cursorOn: boolean): string[] {
+  const rows = Array.from({ length: 8 }, () => Array<string>(14).fill("3"));
+  for (const c of [2, 3, 5, 6, 8, 9]) rowAt(rows, 1)[c] = "p";
+  for (let i = 0; i < textLen; i++) {
+    rowAt(rows, 3)[2 + i] = "p";
+    rowAt(rows, 4)[2 + i] = "p";
+  }
+  if (cursorOn) {
+    for (let r = 3; r <= 5; r++) {
+      rowAt(rows, r)[cursorCol] = "w";
+      rowAt(rows, r)[cursorCol + 1] = "w";
+    }
+  }
+  return rows.map((row) => row.join(""));
+}
+
+function humanScreenFrames(): readonly string[][] {
+  const steps: readonly [number, number, boolean][] = [
+    [1, 4, true],
+    [2, 5, false],
+    [3, 6, true],
+    [4, 7, true],
+    [6, 9, true],
+    [7, 10, false],
+  ];
+  return steps.map(([len, col, on]) => humanScreenRow(len, col, on));
+}
+
+function terminalChassis(screen: readonly string[], led: string): string[] {
+  return [
+    "1111111111111113",
+    "oooooooooooooooo",
+    "2222222222222222",
+    ...screen.map((row) => `33${row}33`),
+    "3333333333333333",
+    "oooooooooooooooo",
+    `qrqrqrqrqrqrq${led}q`,
+    "qpqrqpqrqpqrqpqq",
+    "rrrrrrrrrrrrrrrr",
+    "oooooooooooooooo",
+    "333333333333333o",
+  ];
+}
+
+function terminalState(
+  name: string,
+  desc: string,
+  frames: readonly (readonly string[])[],
+  leds: readonly string[],
+  fps: number | undefined,
+): TileDef {
+  const grids = frames.map((frame, i) => terminalChassis(frame, leds[i] ?? "33"));
+  const grid = grids[0];
+  if (!grid) throw new Error(`${name}: sin cuadros`);
+  return grids.length === 1
+    ? { name, desc, solid: true, grid }
+    : { name, desc, solid: true, ...(fps === undefined ? {} : { fps }), frames: grids };
+}
+
+function terminalOffContent(): readonly string[] {
+  return Array.from({ length: 6 }, () => "333333333333");
+}
+
+function botTerminalFrames(): readonly string[][] {
+  const pattern = "wwg3".repeat(3);
+  return Array.from({ length: 4 }, (_frame, f) =>
+    Array.from({ length: 6 }, (_row, r) => shiftRow(pattern, f + r)),
+  );
+}
+
+function terminalLock(): readonly string[] {
+  return [
+    "3333wwww3333",
+    "333ww33ww333",
+    "333ww33ww333",
+    "33wwwwwwww33",
+    "33www33www33",
+    "33wwwwwwww33",
+  ];
+}
+
+function archiveTerminalFrames(): readonly string[][] {
+  const lock = terminalLock();
+  return [[...lock], [...lock]];
+}
+
+function humanTerminalRow(textLen: number, cursorCol: number, cursorOn: boolean): string[] {
+  const rows = Array.from({ length: 6 }, () => Array<string>(12).fill("3"));
+  for (const c of [1, 2, 4, 5, 7, 8]) rowAt(rows, 1)[c] = "p";
+  for (let i = 0; i < textLen; i++) {
+    rowAt(rows, 2)[1 + i] = "p";
+    rowAt(rows, 3)[1 + i] = "p";
+  }
+  if (cursorOn) {
+    for (let r = 2; r <= 4; r++) {
+      rowAt(rows, r)[cursorCol] = "w";
+      rowAt(rows, r)[cursorCol + 1] = "w";
+    }
+  }
+  return rows.map((row) => row.join(""));
+}
+
+function humanTerminalFrames(): readonly string[][] {
+  const steps: readonly [number, number, boolean][] = [
+    [2, 4, true],
+    [3, 5, true],
+    [4, 7, false],
+    [6, 9, true],
+    [8, 10, true],
+    [8, 10, false],
+  ];
+  return steps.map(([len, col, on]) => humanTerminalRow(len, col, on));
+}
+
+function lightChassis(content: readonly string[]): string[] {
+  return [
+    "1111111111111113",
+    "1122212221222123",
+    "1232223222322233",
+    "122oooooooooo223",
+    ...content.map((row) => `122o${row}o223`),
+    "112oooooooooo223",
+    "12o1222122212o23",
+    "1222322232223223",
+    "333333333333333o",
+  ];
+}
+
+function lightState(
+  name: string,
+  desc: string,
+  frames: readonly (readonly string[])[],
+  fps: number | undefined,
+): TileDef {
+  const grids = frames.map(lightChassis);
+  const grid = grids[0];
+  if (!grid) throw new Error(`${name}: sin cuadros`);
+  return grids.length === 1
+    ? { name, desc, grid }
+    : { name, desc, ...(fps === undefined ? {} : { fps }), frames: grids };
+}
+
+function lightOffContent(): readonly string[] {
+  return Array.from({ length: 8 }, () => "33333333");
+}
+
+function botLightFrames(): readonly string[][] {
+  const pattern = "wwg3wwg3";
+  return Array.from({ length: 4 }, (_frame, f) =>
+    Array.from({ length: 8 }, (_row, r) => shiftRow(pattern, f + (r % 2) * 2)),
+  );
+}
+
+function lightLock(): readonly string[] {
+  return [
+    "22wwww22",
+    "2ww22ww2",
+    "2ww22ww2",
+    "2wwwwww2",
+    "2wwwwww2",
+    "2ww22ww2",
+    "2wwwwww2",
+    "22222222",
+  ];
+}
+
+function archiveLightFrames(): readonly string[][] {
+  const lock = lightLock();
+  const lit = [...lock];
+  lit[7] = "x2222222";
+  return [lit, [...lock]];
+}
+
+function humanLightRow(textLen: number, cursorCol: number, cursorOn: boolean): string[] {
+  const rows = Array.from({ length: 8 }, () => Array<string>(8).fill("3"));
+  for (const c of [1, 2, 4, 5]) rowAt(rows, 1)[c] = "p";
+  for (let i = 0; i < textLen; i++) {
+    rowAt(rows, 3)[1 + i] = "p";
+    rowAt(rows, 4)[1 + i] = "p";
+  }
+  if (cursorOn) {
+    for (let r = 3; r <= 5; r++) {
+      rowAt(rows, r)[cursorCol] = "w";
+      rowAt(rows, r)[cursorCol + 1] = "w";
+    }
+  }
+  return rows.map((row) => row.join(""));
+}
+
+function humanLightFrames(): readonly string[][] {
+  const steps: readonly [number, number, boolean][] = [
+    [1, 3, true],
+    [1, 3, false],
+    [2, 4, true],
+    [3, 5, true],
+    [4, 6, true],
+    [4, 6, false],
+  ];
+  return steps.map(([len, col, on]) => humanLightRow(len, col, on));
+}

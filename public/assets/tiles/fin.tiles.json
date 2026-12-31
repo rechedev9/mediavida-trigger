@@ -400,6 +400,14 @@
         140
       ],
       "fps": 6
+    },
+    "pad-locked": {
+      "index": 141,
+      "solid": false
+    },
+    "pad-ready": {
+      "index": 142,
+      "solid": false
     }
   }
 }

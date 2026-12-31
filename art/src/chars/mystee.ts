@@ -20,6 +20,61 @@ const AWP_FIRE = [
   "...........oooo.",
 ];
 
+// Over-ear headset: band above the hair and a boom mic that hangs past the jaw.
+const HEADSET_BAND = ["................", "......ohho......", "....ohggggho...."];
+const HEADSET_BOOM_DOWN = [
+  "..............h.",
+  ".............hg.",
+  "............hg..",
+  ".............gh.",
+  "............gh..",
+];
+const HEADSET_BOOM_SIDE = [
+  "......h.........",
+  "....hg..........",
+  ".hg.............",
+  ".gh.............",
+  "..gh............",
+  "...h............",
+];
+
+// Padded tactical vest (front) and radio pack with antenna (back/side).
+const VEST_DOWN = [
+  ".oab........bao.",
+  ".oaab......baao.",
+  ".oaab......baao.",
+  ".ocb........bco.",
+  ".oa..........ao.",
+  ".oa..........ao.",
+  "..oaaaaaaaaaao..",
+];
+const PACK_UP = [
+  "..occcccccccco..",
+  ".occcccccccccco.",
+  ".ocggccccccggco.",
+  ".occcccghccccco.",
+  ".occcccghccccco.",
+  ".occcccghccccco.",
+  ".occcccccccccco.",
+  "..occcccccccco..",
+  "...occcccccco...",
+];
+const PACK_SIDE = [
+  "...............o",
+  "...............o",
+  ".............gho",
+  ".............gho",
+  "............occo",
+  "............cgco",
+  "............cgco",
+  "............ccco",
+  "............ccco",
+  "............ccco",
+  "............ccco",
+  "............ccco",
+];
+const PACK_KO = PACK_SIDE.slice(3);
+
 export const MYSTEE: CharDef = {
   id: "mystee",
   palette: [
@@ -91,6 +146,30 @@ export const MYSTEE: CharDef = {
       ".ohhhhoo........",
     ],
   },
+  outfit: [
+    {
+      anchor: "body",
+      views: { down: VEST_DOWN, up: PACK_UP, side: PACK_SIDE, ko: [] },
+      at: { down: [0, 19], up: [0, 18], side: [0, 15] },
+    },
+    {
+      anchor: "body",
+      views: { ko: PACK_KO },
+      at: { ko: [0, 13] },
+    },
+  ],
+  acc: [
+    {
+      anchor: "head",
+      views: { down: HEADSET_BAND, up: HEADSET_BAND, side: HEADSET_BAND },
+      at: { down: [0, -2], up: [0, -2], side: [0, -2] },
+    },
+    {
+      anchor: "head",
+      views: { down: HEADSET_BOOM_DOWN, side: HEADSET_BOOM_SIDE },
+      at: { down: [0, 11], side: [0, 11] },
+    },
+  ],
   weapon: [
     { grid: AWP, at: [1, 11] },
     { grid: AWP, at: [0, 17] },

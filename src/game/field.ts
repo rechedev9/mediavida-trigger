@@ -1,10 +1,15 @@
 import { playMusic, playSfx, stopMusic, type MusicId, type SfxId } from "../audio/audio";
 import type { LegendEntry, MapDef, NpcDef, Script, SpawnDef } from "../data/map-types";
 import { mapDef } from "../data/maps";
+import { campaignMap } from "../data/timeline";
+import { drawLanStomp } from "./lan-pulse";
+import { drawScenery, drawTimeline } from "./timeline-art";
+import { addItem } from "./inventory";
 import { memberDef, memberName } from "../data/party";
+import { ENEMIES } from "../data/enemies";
 import { itemDef } from "../data/items";
 import type { Dir } from "../data/types";
-import { drawText, drawWindow, measureText } from "../engine/gfx";
+import { drawText, drawWindow, measureText, wrapText } from "../engine/gfx";
 import { isHeld, wasPressed } from "../engine/input";
 import type { Scene } from "../engine/scene";
 import { SCREEN_H, SCREEN_W } from "../engine/screen";
@@ -25,17 +30,14 @@ import { GameOverScene } from "./gameover";
 import { MenuScene } from "./menu";
 import type { Encounter, ScriptApi } from "./script-api";
 import { ShopScene } from "./shop";
-import { drawActor, drawShadow } from "./sprites";
 import {
-  activeIds,
-  addItem,
-  flag,
-  joinParty,
-  restoreAll,
-  saveGame,
-  setFlag,
-  type GameState,
-} from "./state";
+  drawActor,
+  drawShadow,
+  IDLE_GESTURE_DURATION,
+  IDLE_GESTURE_OFFSETS,
+  IDLE_GESTURE_PERIOD,
+} from "./sprites";
+import { activeIds, flag, joinParty, restoreAll, saveGame, setFlag, type GameState } from "./state";
 
 type Actor = {
   id: string;
@@ -46,6 +48,10 @@ type Actor = {
   dir: Dir;
   moving: boolean;
   t: number;
+  /** Accumulated pixels actually walked, to keep the step phase tied to distance. */
+  dist: number;
+  /** Local idle-gesture phase in seconds (0..IDLE_GESTURE_PERIOD), never shared across scenes. */
+  gestureT: number;
 };
 
 type Npc = Actor & { def: NpcDef; visible: boolean; wanderT: number };
@@ -57,6 +63,19 @@ const WALK = 72;
 const RUN = 124;
 const FOLLOW_GAP = 14;
 const CORNER_SLIDE = 6;
+const BIG_SPRITE = 64;
+const LANDMARK_MARGIN = 2;
+
+function isBigEnemy(show: string): boolean {
+  const size = ENEMIES[show]?.size;
+  return !!size && (size[0] >= BIG_SPRITE || size[1] >= BIG_SPRITE);
+}
+
+/** Large bosses never dip above their tile row, so a small camera margin always fits. */
+function spawnBob(mapId: string, show: string, time: number, tileX: number): number {
+  const bob = Math.round(Math.sin(time * 3 + tileX) * 1.5);
+  return mapId === "nucleo" && isBigEnemy(show) ? Math.max(0, bob) : bob;
+}
 const DIR_VEC: Record<Dir, [number, number]> = {
   down: [0, 1],
   up: [0, -1],
@@ -85,6 +104,8 @@ export class FieldScene implements Scene, ScriptApi {
     dir: "down",
     moving: false,
     t: 0,
+    dist: 0,
+    gestureT: 0,
   };
   private followers: Actor[] = [];
   private trail: { x: number; y: number; dir: Dir }[] = [];
@@ -96,6 +117,8 @@ export class FieldScene implements Scene, ScriptApi {
   private cam = { x: 0, y: 0 };
   private firedTriggers = new Set<string>();
   private walking = false;
+  /** Ventana local de reacción de CRT del pisotón del Gran Troll (segundos restantes). */
+  private lanStompRemaining = 0;
 
   get state(): GameState {
     return game.state;
@@ -118,11 +141,12 @@ export class FieldScene implements Scene, ScriptApi {
   }
 
   private async load(o: { map: string; x: number; y: number; dir: Dir }): Promise<void> {
-    this.map = mapDef(o.map);
+    this.map = campaignMap(mapDef(o.map), this.state);
     this.set = await loadTileset(this.map.tileset);
     this.parseMap();
     this.defeated.clear();
     this.firedTriggers.clear();
+    this.lanStompRemaining = 0;
     this.state.map = o.map;
     this.state.x = o.x;
     this.state.y = o.y;
@@ -131,6 +155,8 @@ export class FieldScene implements Scene, ScriptApi {
     this.player.y = o.y * TILE + TILE;
     this.player.dir = o.dir;
     this.player.moving = false;
+    this.player.dist = 0;
+    this.player.gestureT = IDLE_GESTURE_OFFSETS[this.player.sheet] ?? 0;
     this.trail = [];
     this.rebuildFollowers();
     this.npcs = this.map.npcs.map((def) => ({
@@ -142,6 +168,8 @@ export class FieldScene implements Scene, ScriptApi {
       dir: def.dir ?? "down",
       moving: false,
       t: Math.random(),
+      dist: 0,
+      gestureT: def.sprite ? (IDLE_GESTURE_OFFSETS[`chars/${def.sprite}`] ?? 0) : 0,
       def,
       visible: this.npcVisible(def),
       wanderT: 1 + Math.random() * 2,
@@ -196,33 +224,80 @@ export class FieldScene implements Scene, ScriptApi {
     this.over = autotile({ grid: this.over, tileset, has });
   }
 
-  rebuildFollowers(): void {
+  private alignedGesturePhase(sheet: string): number {
+    const own = IDLE_GESTURE_OFFSETS[sheet];
+    if (own === undefined) return 0;
+    const refOffset = IDLE_GESTURE_OFFSETS[this.player.sheet] ?? 0;
+    const phase = this.player.gestureT + (own - refOffset);
+    return ((phase % IDLE_GESTURE_PERIOD) + IDLE_GESTURE_PERIOD) % IDLE_GESTURE_PERIOD;
+  }
+
+  rebuildFollowers(preserveGesture = false): void {
+    const previous = preserveGesture
+      ? new Map(this.followers.map((f) => [f.id, f.gestureT]))
+      : new Map<string, number>();
     const ids = activeIds(this.state);
     const leader = ids[0] ?? "novato";
     const def = memberDef(leader);
     this.player.id = leader;
     this.player.sheet = `chars/${leader}`;
     this.player.color = def.color;
-    this.followers = ids.slice(1).map((id) => ({
-      id,
-      sheet: `chars/${id}`,
-      color: memberDef(id).color,
-      x: this.player.x,
-      y: this.player.y,
-      dir: this.player.dir,
-      moving: false,
-      t: 0,
-    }));
+    this.followers = ids.slice(1).map((id) => {
+      const sheet = `chars/${id}`;
+      return {
+        id,
+        sheet,
+        color: memberDef(id).color,
+        x: this.player.x,
+        y: this.player.y,
+        dir: this.player.dir,
+        moving: false,
+        t: 0,
+        dist: 0,
+        gestureT: previous.get(id) ?? this.alignedGesturePhase(sheet),
+      };
+    });
   }
 
   private async run(script: Script | undefined): Promise<void> {
     if (!script) return;
     this.busy++;
+    this.cancelIdleGestures();
     try {
       await script(this);
     } finally {
       this.busy--;
     }
+  }
+
+  /** Ends the current pulse for every actor; the next one only starts in a new cycle. */
+  private cancelIdleGestures(): void {
+    for (const a of [this.player, ...this.followers, ...this.npcs]) {
+      if (IDLE_GESTURE_OFFSETS[a.sheet] === undefined) continue;
+      if (a.gestureT < IDLE_GESTURE_DURATION) a.gestureT = IDLE_GESTURE_DURATION;
+    }
+  }
+
+  private advanceGesture(a: Actor, dt: number, interrupted: boolean): void {
+    if (IDLE_GESTURE_OFFSETS[a.sheet] === undefined) return;
+    let phase = a.gestureT + dt;
+    if (phase >= IDLE_GESTURE_PERIOD) phase %= IDLE_GESTURE_PERIOD;
+    if (interrupted && phase < IDLE_GESTURE_DURATION) phase = IDLE_GESTURE_DURATION;
+    a.gestureT = phase;
+  }
+
+  private updateIdleGestures(dt: number): void {
+    const paused = this.busy > 0 || this.walking;
+    this.advanceGesture(this.player, dt, paused || this.player.moving);
+    for (const f of this.followers) this.advanceGesture(f, dt, paused || f.moving);
+    for (const n of this.npcs) this.advanceGesture(n, dt, paused || n.moving);
+  }
+
+  private idleGestureOn(a: Actor): boolean {
+    if (this.busy > 0 || this.walking || a.moving) return false;
+    if (this.state.settings.reducedMotion) return false;
+    if (IDLE_GESTURE_OFFSETS[a.sheet] === undefined) return false;
+    return a.gestureT < IDLE_GESTURE_DURATION;
   }
 
   // ---- movement and collision ----
@@ -302,6 +377,7 @@ export class FieldScene implements Scene, ScriptApi {
     if (dy !== 0 && !this.blockedBy({ x: p.x, y: p.y + dy * speed, self: p })) p.y += dy * speed;
     if (p.x === ox && p.y === oy && (dx === 0 || dy === 0)) this.nudge({ dx, dy, speed });
     if (p.x !== ox || p.y !== oy) {
+      p.dist += Math.hypot(p.x - ox, p.y - oy);
       this.trail.unshift({ x: p.x, y: p.y, dir: p.dir });
       if (this.trail.length > FOLLOW_GAP * 3 + 1) this.trail.length = FOLLOW_GAP * 3 + 1;
     } else {
@@ -317,6 +393,7 @@ export class FieldScene implements Scene, ScriptApi {
         return;
       }
       f.moving = this.player.moving && (f.x !== step.x || f.y !== step.y);
+      if (f.x !== step.x || f.y !== step.y) f.dist += Math.hypot(step.x - f.x, step.y - f.y);
       f.x = step.x;
       f.y = step.y;
       f.dir = step.dir;
@@ -356,8 +433,11 @@ export class FieldScene implements Scene, ScriptApi {
           const sx = a.x;
           const sy = a.y;
           await game.timers.tween(TILE / o.speed, (k) => {
-            a.x = sx + vx * TILE * k;
-            a.y = sy + vy * TILE * k;
+            const nx = sx + vx * TILE * k;
+            const ny = sy + vy * TILE * k;
+            a.dist += Math.hypot(nx - a.x, ny - a.y);
+            a.x = nx;
+            a.y = ny;
           });
           a.moving = false;
         }),
@@ -373,6 +453,12 @@ export class FieldScene implements Scene, ScriptApi {
   }
 
   private interact(): void {
+    const action = this.interaction();
+    if (action) void this.run(action.script);
+  }
+
+  private interaction(): { label: string; script: Script } | null {
+    if (this.busy > 0) return null;
     const f = this.frontPoint();
     const tx = Math.floor(f.x / TILE);
     const ty = Math.floor(f.y / TILE);
@@ -383,27 +469,34 @@ export class FieldScene implements Scene, ScriptApi {
     const npc =
       this.npcs.find((n) => n.visible && near(n, 0)) ??
       this.npcs.find((n) => n.visible && near(n, 16));
-    if (npc?.def.talk) {
-      if (npc.def.sprite) npc.dir = opposite(this.player.dir);
-      void this.run(npc.def.talk);
-      return;
+    const talk = npc?.def.talk;
+    if (npc && talk) {
+      return {
+        label: npc.id === "terminal" ? "Usar terminal" : npc.def.sprite ? "Hablar" : "Examinar",
+        script: (api) => {
+          if (npc.def.sprite) npc.dir = opposite(this.player.dir);
+          return talk(api);
+        },
+      };
     }
     const chest = this.map.chests.find((c) => c.x === tx && c.y === ty);
     if (chest) {
       const key = `chest:${this.map.id}:${chest.id}`;
-      if (flag(this.state, key)) return;
-      setFlag(this.state, key);
-      void this.run(async (api) => {
-        await api.give(chest.item, chest.n ?? 1);
-      });
-      return;
+      if (flag(this.state, key)) return null;
+      return {
+        label: "Abrir",
+        script: (api) => {
+          setFlag(this.state, key);
+          return api.give(chest.item, chest.n ?? 1);
+        },
+      };
     }
     const ptx = Math.floor(this.player.x / TILE);
     const pty = Math.floor((this.player.y - 4) / TILE);
     const save = this.map.saves.find(
       (s) => (s.x === tx && s.y === ty) || (s.x === ptx && s.y === pty),
     );
-    if (save) void this.run(() => this.saveMenu());
+    return save ? { label: "Guardar", script: () => this.saveMenu() } : null;
   }
 
   private checkWarps(): void {
@@ -479,6 +572,7 @@ export class FieldScene implements Scene, ScriptApi {
   update(dt: number): void {
     this.banner = Math.max(0, this.banner - dt);
     this.cooldown = Math.max(0, this.cooldown - dt);
+    this.lanStompRemaining = Math.max(0, this.lanStompRemaining - dt);
     this.player.t += dt;
     for (const f of this.followers) f.t += dt;
     this.updateNpcs(dt);
@@ -489,7 +583,7 @@ export class FieldScene implements Scene, ScriptApi {
       else if (wasPressed("menu"))
         void this.run(async () => {
           await game.stack.run(new MenuScene());
-          this.rebuildFollowers();
+          this.rebuildFollowers(true);
         });
       if (this.busy === 0) this.checkWarps();
       if (this.busy === 0) this.checkTriggers();
@@ -498,6 +592,7 @@ export class FieldScene implements Scene, ScriptApi {
       if (!this.walking) this.player.moving = false;
       this.updateFollowers();
     }
+    this.updateIdleGestures(dt);
     this.state.x = Math.floor(this.player.x / TILE);
     this.state.y = Math.floor((this.player.y - 1) / TILE);
     this.state.dir = this.player.dir;
@@ -509,18 +604,101 @@ export class FieldScene implements Scene, ScriptApi {
     const mh = this.h * TILE;
     const cx = this.player.x - SCREEN_W / 2;
     const cy = this.player.y - 16 - SCREEN_H / 2;
-    this.cam.x = mw <= SCREEN_W ? (mw - SCREEN_W) / 2 : Math.max(0, Math.min(mw - SCREEN_W, cx));
-    this.cam.y = mh <= SCREEN_H ? (mh - SCREEN_H) / 2 : Math.max(0, Math.min(mh - SCREEN_H, cy));
+    let x = mw <= SCREEN_W ? (mw - SCREEN_W) / 2 : Math.max(0, Math.min(mw - SCREEN_W, cx));
+    let y = mh <= SCREEN_H ? (mh - SCREEN_H) / 2 : Math.max(0, Math.min(mh - SCREEN_H, cy));
+    // Keep a large visible boss framed with the player in the Núcleo, with a 2 px top
+    // margin for its bob. When the player walks down past the point where both fit, the
+    // clamp yields continuously to the player's position instead of jumping to the edge.
+    for (const s of this.map.spawns) {
+      if (this.map.id !== "nucleo" || !this.spawnVisible(s) || !isBigEnemy(s.show)) continue;
+      const size = ENEMIES[s.show]?.size;
+      if (!size) continue;
+      const sx = s.x * TILE + TILE / 2;
+      const sy = s.y * TILE + TILE;
+      if (sy > this.player.y) continue;
+      const left = sx - size[0] / 2 - LANDMARK_MARGIN;
+      const right = sx + size[0] / 2 + LANDMARK_MARGIN;
+      const top = sy - size[1] - LANDMARK_MARGIN;
+      const pLeft = this.player.x - 8;
+      const pRight = this.player.x + 8;
+      if (Math.max(right, pRight) - Math.min(left, pLeft) > SCREEN_W) continue;
+      if (mw > SCREEN_W) {
+        const lo = Math.max(0, Math.max(right, pRight) - SCREEN_W);
+        const hi = Math.min(mw - SCREEN_W, Math.min(left, pLeft));
+        if (lo <= hi) x = Math.max(lo, Math.min(hi, x));
+      }
+      if (mh > SCREEN_H) {
+        const lo = Math.max(sy - SCREEN_H, this.player.y - SCREEN_H);
+        y = Math.max(lo, Math.min(top, y));
+      }
+    }
+    this.cam.x = x;
+    this.cam.y = y;
   }
 
   draw(ctx: CanvasRenderingContext2D): void {
     this.drawWorld(ctx);
     if (this.banner > 0) {
-      const w = measureText(this.map.name) + 24;
+      const title = this.map.name;
+      const fullW = measureText(title) + 24;
+      const box = { x: (SCREEN_W - fullW) / 2, y: 8, w: fullW, h: 24 };
+      const camX = Math.round(this.cam.x);
+      const camY = Math.round(this.cam.y);
+      const bosses = this.map.spawns.flatMap((s) => {
+        if (!this.spawnVisible(s)) return [];
+        const size = ENEMIES[s.show]?.size;
+        if (!size || (size[0] < 64 && size[1] < 64)) return [];
+        const cx = s.x * TILE + TILE / 2 - camX;
+        const ground = s.y * TILE + TILE - camY;
+        const rect = {
+          left: cx - size[0] / 2,
+          right: cx + size[0] / 2,
+          top: ground - size[1],
+          bottom: ground,
+        };
+        return rect.right > 0 && rect.left < SCREEN_W && rect.bottom > 0 && rect.top < SCREEN_H
+          ? [rect]
+          : [];
+      });
+      const hits = (r: typeof box, b: (typeof bosses)[number]): boolean =>
+        r.x < b.right && r.x + r.w > b.left && r.y < b.bottom && r.y + r.h > b.top;
+      const blocking = bosses.filter((b) => hits(box, b));
       ctx.globalAlpha = Math.min(1, this.banner * 2);
-      drawWindow(ctx, { x: (SCREEN_W - w) / 2, y: 8, w, h: 24 });
-      drawText(ctx, this.map.name, { x: SCREEN_W / 2, y: 14, align: "center", color: "#f8c060" });
+      if (blocking.length === 0) {
+        drawWindow(ctx, box);
+        drawText(ctx, title, { x: SCREEN_W / 2, y: 14, align: "center", color: "#f8c060" });
+      } else {
+        const leftEdge = Math.min(...blocking.map((b) => b.left));
+        const rightEdge = Math.max(...blocking.map((b) => b.right));
+        const rightSpace = SCREEN_W - rightEdge - 8;
+        const leftSpace = leftEdge - 8;
+        const toRight = rightSpace >= leftSpace;
+        const space = Math.max(0, toRight ? rightSpace : leftSpace);
+        const lines = wrapText(title, Math.max(24, Math.min(60, space - 12)));
+        const textW = Math.max(...lines.map(measureText));
+        const w = textW + 12;
+        const h = lines.length * 12 + 12;
+        const x = toRight ? SCREEN_W - w - 4 : 4;
+        drawWindow(ctx, { x, y: 8, w, h });
+        lines.forEach((line, i) =>
+          drawText(ctx, line, {
+            x: toRight ? x + 6 : x + w / 2,
+            y: 14 + i * 12,
+            ...(toRight ? {} : { align: "center" as const }),
+            color: "#f8c060",
+          }),
+        );
+      }
       ctx.globalAlpha = 1;
+    }
+    const action = this.interaction();
+    if (action) {
+      const text = `Z o Enter: ${action.label}`;
+      const w = measureText(text) + 16;
+      const x = this.player.x - this.cam.x < SCREEN_W / 2 ? SCREEN_W - w - 6 : 6;
+      const y = SCREEN_H - 26;
+      drawWindow(ctx, { x, y, w, h: 20 });
+      drawText(ctx, text, { x: x + 8, y: y + 4 });
     }
   }
 
@@ -570,13 +748,18 @@ export class FieldScene implements Scene, ScriptApi {
       });
     }
     this.drawOver({ ctx, set, front: false });
+    drawTimeline(ctx, this.map, this.state, camX, camY, time);
+    drawScenery(ctx, this.map, this.state, camX, camY, time);
+    if (this.lanStompRemaining > 0) {
+      drawLanStomp(ctx, this.map, this.state, camX, camY, time, this.lanStompRemaining);
+    }
     type Drawable = { y: number; draw: () => void };
     const list: Drawable[] = [];
     for (const s of this.map.spawns) {
       if (!opts.actors || !this.spawnVisible(s)) continue;
       const x = s.x * TILE + TILE / 2 - camX;
       const ground = s.y * TILE + TILE - camY;
-      const y = ground + Math.round(Math.sin(time * 3 + s.x) * 1.5);
+      const y = ground + spawnBob(this.map.id, s.show, time, s.x);
       drawShadow(ctx, { x, y: ground, w: 14 });
       list.push({
         y,
@@ -605,6 +788,8 @@ export class FieldScene implements Scene, ScriptApi {
             sheet: a.sheet,
             tag,
             t: a.t,
+            distance: a.dist,
+            idleGesture: this.idleGestureOn(a),
             x: a.x - camX,
             y: a.y - camY,
             flip,
@@ -648,10 +833,12 @@ export class FieldScene implements Scene, ScriptApi {
   // ---- ScriptApi ----
 
   say(who: string | null, text: string): Promise<void> {
+    this.cancelIdleGestures();
     return say(who, text);
   }
 
   choose(o: { who: string | null; text: string; choices: string[] }): Promise<number> {
+    this.cancelIdleGestures();
     return choose(o);
   }
 
@@ -674,6 +861,12 @@ export class FieldScene implements Scene, ScriptApi {
 
   shake(seconds: number): void {
     shake(seconds);
+    const lanTroll =
+      this.map.id === "lan" &&
+      this.map.spawns.some((s) => s.show === "gran-troll" && this.spawnVisible(s));
+    if (lanTroll && Number.isFinite(seconds) && seconds > 0) {
+      this.lanStompRemaining = Math.max(this.lanStompRemaining, seconds);
+    }
   }
 
   music(id: MusicId | null): void {
@@ -690,13 +883,16 @@ export class FieldScene implements Scene, ScriptApi {
   }
 
   setFlag(name: string, value = 1): void {
+    const refreshLan = this.map.id === "lan" && this.flag(name) !== value;
     setFlag(this.state, name, value);
+    // Let campaignMap own the pending/legacy rules; keep live actors and terrain intact.
+    if (refreshLan) this.map = campaignMap(mapDef("lan"), this.state);
     for (const n of this.npcs) n.visible = this.npcVisible(n.def);
   }
 
   async join(id: string): Promise<void> {
     joinParty(this.state, id);
-    this.rebuildFollowers();
+    this.rebuildFollowers(true);
     playSfx("levelup");
     await say(null, `¡${memberName(id)} se une al grupo!`);
   }

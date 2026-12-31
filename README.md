@@ -47,6 +47,8 @@ Abre http://localhost:5199 en el navegador. La partida se guarda en el `localSto
 
 Novato acaba de registrarse con el rango "Inocente". En la feria de la Plaza del Pueblo un hilo necroposteado se abre como un portal y lo lanza al pasado. En 2036 una IA llamada Lagvos ha llenado el foro de bots, y todo empezó con un bug de 2005.
 
+Tras vencer al Gran Troll, el Viejo Mod te pide decidir qué hacer con un hilo. Hay **cuatro rutas y ocho epílogos**. Puedes aplazar la decisión, explorar la LAN y guardar antes de confirmar. El menú recuerda tu objetivo. Las partidas antiguas que ya habían superado al Gran Troll conservan la historia original.
+
 | Era                                 | Jefe                | Se une               |
 | ----------------------------------- | ------------------- | -------------------- |
 | 2026, La Plaza del Pueblo           | -                   | STILES, tute07011988 |
@@ -87,6 +89,8 @@ El [contrato de assets](docs/asset-contract.md) fija tamaños, tags de animació
 ## Más info
 
 - [Diseño del juego](docs/design.md)
+- [Líneas temporales y finales (contiene spoilers)](docs/lineas-temporales.md)
+- [Tickets y pruebas de las rutas](docs/tickets-temporales.md)
 - [Contrato de assets](docs/asset-contract.md)
 - [Investigación de usuarios y lore](docs/research.md)
 - [Guía de tiles](art/TILES.md)

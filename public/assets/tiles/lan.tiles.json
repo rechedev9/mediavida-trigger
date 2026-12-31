@@ -207,6 +207,62 @@
     "pizza": {
       "index": 55,
       "solid": false
+    },
+    "desk-pc-off": {
+      "index": 56,
+      "solid": true
+    },
+    "desk-pc-live": {
+      "index": 57,
+      "solid": true
+    },
+    "desk-pc-copy": {
+      "index": 58,
+      "solid": true
+    },
+    "desk-pc-trace": {
+      "index": 59,
+      "solid": true
+    },
+    "desk-pc-linked": {
+      "index": 60,
+      "solid": true
+    },
+    "chair-last": {
+      "index": 61,
+      "solid": false
+    },
+    "chair-occupied": {
+      "index": 62,
+      "solid": false
+    },
+    "floor-pc": {
+      "index": 63,
+      "solid": false
+    },
+    "bar-floor": {
+      "index": 64,
+      "solid": false
+    },
+    "stage-step": {
+      "index": 65,
+      "solid": false
+    },
+    "stage-step-runner": {
+      "index": 66,
+      "solid": false
+    },
+    "cable-drop": {
+      "index": 67,
+      "solid": false
+    },
+    "cable-hub": {
+      "index": 68,
+      "solid": false
+    },
+    "mochila": {
+      "index": 69,
+      "solid": false
     }
   }
 }

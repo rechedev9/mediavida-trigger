@@ -84,6 +84,94 @@ export const XBOSS: CharDef = {
       },
       at: { down: [2, 14], side: [7, 14] },
     },
+    {
+      // High collar and pointed pauldrons: wide, angular shoulders unlike the round hoods.
+      anchor: "body",
+      bodies: [
+        "down-idle",
+        "down-step-l",
+        "down-step-r",
+        "up-idle",
+        "up-step-l",
+        "up-step-r",
+        "cast-1",
+        "cast-2",
+        "victory-1",
+        "victory-2",
+      ],
+      views: {
+        down: ["oaa..........bbo", ".oa..........bo.", "..o..........o.."],
+        up: ["oaa..........bbo", ".oa..........bo.", "..o..........o.."],
+      },
+      at: { down: [0, 16], up: [0, 16] },
+    },
+    {
+      // Profile: the pauldron juts forward under the jaw while the collar rises behind.
+      anchor: "body",
+      bodies: ["side-idle", "side-step-a", "side-pass", "side-step-b"],
+      views: {
+        side: [".oa............o", ".oab.........cbo", "..oa.........bco"],
+      },
+      at: { side: [0, 16] },
+    },
+  ],
+  back: [
+    {
+      // Cloak tail trailing behind in profile, tapering toward the hem.
+      anchor: "body",
+      bodies: ["side-idle", "side-step-a", "side-pass", "side-step-b"],
+      views: {
+        side: [
+          ".............cbo",
+          ".............bco",
+          "..............co",
+          ".............cbo",
+          ".............bco",
+          ".............cbo",
+          "............cbco",
+          "............bcbo",
+          "............cbco",
+          "............bco.",
+          "............co..",
+        ],
+      },
+      at: { side: [0, 17] },
+    },
+    {
+      // Knocked back: the cloak whips out behind him on the left.
+      anchor: "body",
+      bodies: ["hurt"],
+      views: {
+        side: [
+          "..ocb...........",
+          "..obcb..........",
+          "...ocb..........",
+          "...obcb.........",
+          "...obc..........",
+          "...ob...........",
+        ],
+      },
+      at: { side: [0, 21] },
+    },
+    {
+      // Knocked out: the cloak pools behind the fallen body.
+      anchor: "body",
+      bodies: ["ko"],
+      views: {
+        side: [
+          ".............bo.",
+          ".............cbo",
+          ".............bco",
+          ".............cbo",
+          ".............bco",
+          ".............cbo",
+          ".............bco",
+          ".............cbo",
+          "..............bo",
+        ],
+      },
+      at: { side: [0, 8] },
+    },
   ],
   acc: [
     {

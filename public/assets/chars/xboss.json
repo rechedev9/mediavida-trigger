@@ -15,7 +15,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 32 },
     "sourceSize": { "w": 16, "h": 32 },
-    "duration": 140
+    "duration": 180
    },
    {
     "filename": "xboss 2.aseprite",
@@ -51,7 +51,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 32 },
     "sourceSize": { "w": 16, "h": 32 },
-    "duration": 600
+    "duration": 140
    },
    {
     "filename": "xboss 6.aseprite",
@@ -60,7 +60,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 32 },
     "sourceSize": { "w": 16, "h": 32 },
-    "duration": 140
+    "duration": 600
    },
    {
     "filename": "xboss 7.aseprite",
@@ -69,7 +69,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 32 },
     "sourceSize": { "w": 16, "h": 32 },
-    "duration": 140
+    "duration": 180
    },
    {
     "filename": "xboss 8.aseprite",
@@ -96,7 +96,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 32 },
     "sourceSize": { "w": 16, "h": 32 },
-    "duration": 600
+    "duration": 140
    },
    {
     "filename": "xboss 11.aseprite",
@@ -114,7 +114,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 32 },
     "sourceSize": { "w": 16, "h": 32 },
-    "duration": 140
+    "duration": 600
    },
    {
     "filename": "xboss 13.aseprite",
@@ -123,7 +123,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 32 },
     "sourceSize": { "w": 16, "h": 32 },
-    "duration": 140
+    "duration": 180
    },
    {
     "filename": "xboss 14.aseprite",
@@ -141,7 +141,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 32 },
     "sourceSize": { "w": 16, "h": 32 },
-    "duration": 120
+    "duration": 140
    },
    {
     "filename": "xboss 16.aseprite",
@@ -150,7 +150,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 32 },
     "sourceSize": { "w": 16, "h": 32 },
-    "duration": 120
+    "duration": 140
    },
    {
     "filename": "xboss 17.aseprite",
@@ -159,7 +159,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 32 },
     "sourceSize": { "w": 16, "h": 32 },
-    "duration": 200
+    "duration": 140
    },
    {
     "filename": "xboss 18.aseprite",
@@ -168,7 +168,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 32 },
     "sourceSize": { "w": 16, "h": 32 },
-    "duration": 300
+    "duration": 120
    },
    {
     "filename": "xboss 19.aseprite",
@@ -177,7 +177,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 32 },
     "sourceSize": { "w": 16, "h": 32 },
-    "duration": 250
+    "duration": 120
    },
    {
     "filename": "xboss 20.aseprite",
@@ -186,7 +186,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 32 },
     "sourceSize": { "w": 16, "h": 32 },
-    "duration": 250
+    "duration": 200
    },
    {
     "filename": "xboss 21.aseprite",
@@ -195,7 +195,7 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 32 },
     "sourceSize": { "w": 16, "h": 32 },
-    "duration": 1000
+    "duration": 300
    },
    {
     "filename": "xboss 22.aseprite",
@@ -204,11 +204,38 @@
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 32 },
     "sourceSize": { "w": 16, "h": 32 },
-    "duration": 300
+    "duration": 250
    },
    {
     "filename": "xboss 23.aseprite",
     "frame": { "x": 368, "y": 0, "w": 16, "h": 32 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 32 },
+    "sourceSize": { "w": 16, "h": 32 },
+    "duration": 250
+   },
+   {
+    "filename": "xboss 24.aseprite",
+    "frame": { "x": 384, "y": 0, "w": 16, "h": 32 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 32 },
+    "sourceSize": { "w": 16, "h": 32 },
+    "duration": 1000
+   },
+   {
+    "filename": "xboss 25.aseprite",
+    "frame": { "x": 400, "y": 0, "w": 16, "h": 32 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 32 },
+    "sourceSize": { "w": 16, "h": 32 },
+    "duration": 300
+   },
+   {
+    "filename": "xboss 26.aseprite",
+    "frame": { "x": 416, "y": 0, "w": 16, "h": 32 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 32 },
@@ -218,23 +245,23 @@
  ],
  "meta": {
   "app": "https://www.aseprite.org/",
-  "version": "1.3.18.6-x64",
+  "version": "1.3.18.7-x64",
   "image": "xboss.png",
   "format": "I8",
-  "size": { "w": 384, "h": 32 },
+  "size": { "w": 432, "h": 32 },
   "scale": "1",
   "frameTags": [
-   { "name": "idle-down", "from": 0, "to": 0, "direction": "forward", "color": "#000000ff" },
-   { "name": "walk-down", "from": 1, "to": 4, "direction": "forward", "color": "#000000ff" },
-   { "name": "idle-up", "from": 5, "to": 5, "direction": "forward", "color": "#000000ff" },
-   { "name": "walk-up", "from": 6, "to": 9, "direction": "forward", "color": "#000000ff" },
-   { "name": "idle-side", "from": 10, "to": 10, "direction": "forward", "color": "#000000ff" },
-   { "name": "walk-side", "from": 11, "to": 14, "direction": "forward", "color": "#000000ff" },
-   { "name": "attack", "from": 15, "to": 17, "direction": "forward", "color": "#000000ff" },
-   { "name": "hurt", "from": 18, "to": 18, "direction": "forward", "color": "#000000ff" },
-   { "name": "cast", "from": 19, "to": 20, "direction": "forward", "color": "#000000ff" },
-   { "name": "ko", "from": 21, "to": 21, "direction": "forward", "color": "#000000ff" },
-   { "name": "victory", "from": 22, "to": 23, "direction": "forward", "color": "#000000ff" }
+   { "name": "idle-down", "from": 0, "to": 1, "direction": "forward", "color": "#000000ff" },
+   { "name": "walk-down", "from": 2, "to": 5, "direction": "forward", "color": "#000000ff" },
+   { "name": "idle-up", "from": 6, "to": 7, "direction": "forward", "color": "#000000ff" },
+   { "name": "walk-up", "from": 8, "to": 11, "direction": "forward", "color": "#000000ff" },
+   { "name": "idle-side", "from": 12, "to": 13, "direction": "forward", "color": "#000000ff" },
+   { "name": "walk-side", "from": 14, "to": 17, "direction": "forward", "color": "#000000ff" },
+   { "name": "attack", "from": 18, "to": 20, "direction": "forward", "color": "#000000ff" },
+   { "name": "hurt", "from": 21, "to": 21, "direction": "forward", "color": "#000000ff" },
+   { "name": "cast", "from": 22, "to": 23, "direction": "forward", "color": "#000000ff" },
+   { "name": "ko", "from": 24, "to": 24, "direction": "forward", "color": "#000000ff" },
+   { "name": "victory", "from": 25, "to": 26, "direction": "forward", "color": "#000000ff" }
   ],
   "slices": [
   ]

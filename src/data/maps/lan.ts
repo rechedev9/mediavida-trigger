@@ -1,5 +1,23 @@
 import type { MapDef } from "../map-types";
+import type { ScriptApi } from "../../game/script-api";
+import { decide, timeline, visitLanMod } from "../timeline";
 import { open, solid } from "./legend";
+
+const MYSTEE_CLUE = "Yo estaba en el PC 06. El 07, justo al lado, estaba desenchufado.";
+
+async function announceMysteeClue(api: ScriptApi) {
+  if (timeline(api.state) !== "trace" || api.flag("pista-mystee")) return;
+  api.setFlag("pista-mystee");
+  await api.say("mystee", MYSTEE_CLUE);
+}
+
+async function visitLanModWithClue(api: ScriptApi) {
+  await visitLanMod(api);
+  if (timeline(api.state) === "trace" && !api.flag("record") && !api.flag("repaired")) {
+    api.setFlag("pista-mystee");
+    await api.say("mystee", MYSTEE_CLUE);
+  }
+}
 
 export const lan: MapDef = {
   id: "lan",
@@ -21,6 +39,13 @@ export const lan: MapDef = {
     X: solid("crate"),
     Q: solid("bar"),
     s: open("stage"),
+    f: open("floor-pc"),
+    b: open("bar-floor"),
+    e: open("stage-step"),
+    u: open("stage-step-runner"),
+    d: open("cable-drop"),
+    c: open("cable-hub"),
+    m: open("mochila"),
   },
   ground: [
     "==============================",
@@ -28,16 +53,16 @@ export const lan: MapDef = {
     "#......ssssssssssssssss......#",
     "#.XX...ssssssssssssssss...RR.#",
     "#......ssssssssssssssss...RR.#",
-    "#............................#",
-    "#.PPPP.PPPP.........PPPP.QQQ.#",
-    "#.hhhh.hhhh.........hhhh.....#",
-    "#...........,,,,,,.........Q.#",
-    "#.PPPP.PPPP.,,,,,,..PPPP..KQ.#",
-    "#.hhhh.hhhh.,,,,,,..hhhh...Q.#",
-    "#...........,,,,,,...........#",
-    "#.PPPP.PPPP.,,,,,,..PPPP.....#",
-    "#.hhhh.hhhh.,,,,,,..hhhh..X..#",
-    "#-----------,,,,,,-----------#",
+    "#......eeeeeeuuuueeeeee..bbbb#",
+    "#fPPPPfPPPPf.,,,,..fPPPPfQQQb#",
+    "#fhhhhfhhhhf.,,,,..fhhhhfbbbb#",
+    "#fffffffffff,,,,,,.ffffffbbQb#",
+    "#fPPPPfPPPPf,,,,,,.fPPPPfbKQb#",
+    "#fhhhhfhhhhf,,,,,,.fhhhhfbbQb#",
+    "#fffffffffff,,,,,,.ffffffbbbb#",
+    "#fPPPPfPPPPm,,,,,,.fPPPPf....#",
+    "#fhhhhfhhhhd,,,,,,.fhhhhf.X..#",
+    "#----------c,,,,,,-----------#",
     "#...........,,,,,,...........#",
     "#.XX........,,,,,,........XX.#",
     "#...........,,,,,,...........#",
@@ -53,19 +78,29 @@ export const lan: MapDef = {
       dir: "up",
       hideIf: "mystee",
       talk: async (api) => {
+        if (api.flag("lan-boss")) {
+          await api.say(
+            "mystee@alegria",
+            "¡Por fin se ha callado el troll! ¿Hay sitio en vuestro equipo?",
+          );
+        } else {
+          await api.say(
+            "mystee@preocupacion",
+            "¿Gente nueva? Llevamos tres horas sin jugar. El troll del escenario ha tumbado el servidor.",
+          );
+          await api.say(
+            "mystee@preocupacion",
+            "Dice que es el dueño del hilo y que nadie juega hasta que le den la razón.",
+          );
+          await api.say(
+            "stiles@preocupacion",
+            "Ese hilo es el que alguien ha necroposteado en 2026. Si lo cerramos aquí, a lo mejor se arregla todo.",
+          );
+        }
         await api.say(
-          "mystee",
-          "¿Gente nueva? Llevamos tres horas sin jugar. El troll del escenario ha tumbado el servidor.",
+          "mystee@alegria",
+          "Pues os acompaño. Con el AWP no fallo ni con doscientos de ping.",
         );
-        await api.say(
-          "mystee",
-          "Dice que es el dueño del hilo y que nadie juega hasta que le den la razón.",
-        );
-        await api.say(
-          "stiles",
-          "Ese hilo es el que alguien ha necroposteado en 2026. Si lo cerramos aquí, a lo mejor se arregla todo.",
-        );
-        await api.say("mystee", "Pues os acompaño. Con el AWP no fallo ni con doscientos de ping.");
         api.setFlag("mystee");
         await api.join("mystee");
         await api.say(null, "Consejo: en el menú (C), Formación, puedes elegir quién lucha.");
@@ -153,9 +188,7 @@ export const lan: MapDef = {
       y: 6,
       dir: "down",
       showIf: "lan-boss",
-      talk: async (api) => {
-        await api.say("viejo-mod", "La puerta de abajo lleva a El Fin del Hilo. Os espero allí.");
-      },
+      talk: visitLanModWithClue,
     },
   ],
   warps: [
@@ -191,12 +224,18 @@ export const lan: MapDef = {
       flag: "lan-boss",
       encounter: { enemies: ["gran-troll"], boss: true },
       before: async (api) => {
+        api.shake(0.2);
+        await api.wait(0.25);
         await api.say(
           null,
-          "Gran Troll: ¿Venís a darme la razón? Este hilo es MÍO. Lo abrí yo, lo bumpeo yo.",
+          "Un pisotón sacude el escenario. Los CRT parpadean en verde: en todos aparece el mismo hilo.",
+        );
+        await api.say(
+          "gran-troll",
+          "¿Venís a darme la razón? Este hilo es MÍO. Lo abrí yo, lo bumpeo yo.",
         );
         await api.say("tute07011988", "Venimos a cerrarlo, que en 2026 nos está lloviendo spam.");
-        await api.say(null, "Gran Troll: ¡Pues que llueva! ¡Zasca!");
+        await api.say("gran-troll", "¡Pues que llueva! ¡Zasca!");
       },
       after: async (api) => {
         await api.say(null, "El Gran Troll se deshace en mensajes borrados.");
@@ -207,11 +246,8 @@ export const lan: MapDef = {
           "viejo-mod",
           "Bien hecho. Modero desde 1999 y nunca había visto un necroposteo así.",
         );
-        await api.say(
-          "viejo-mod",
-          "Esto no ha acabado. Os espero en El Fin del Hilo, adonde van los hilos que nadie responde.",
-        );
-        await api.say("viejo-mod", "La puerta de abajo ya está abierta.");
+        await decide(api);
+        await announceMysteeClue(api);
       },
     },
   ],
@@ -226,10 +262,13 @@ export const lan: MapDef = {
     if (api.flag("lan-intro")) return;
     api.setFlag("lan-intro");
     await api.wait(0.3);
-    await api.say("stiles", "¿Esto es... una LAN? Huele a CRT y a bocadillo de chorizo.");
-    await api.say("tute07011988", "Mira las pantallas: IRC por todas partes. ¡Estamos en 2005!");
+    await api.say("stiles@alegria", "¿Esto es... una LAN? Huele a CRT y a bocadillo de chorizo.");
     await api.say(
-      "stiles",
+      "tute07011988@alegria",
+      "Mira las pantallas: IRC por todas partes. ¡Estamos en 2005!",
+    );
+    await api.say(
+      "stiles@preocupacion",
       "Y en el escenario hay un troll enorme. Seguro que tiene algo que ver con el hilo.",
     );
   },

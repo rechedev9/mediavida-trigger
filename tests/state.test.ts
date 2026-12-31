@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { addItem, joinParty, newGame, parseSave, serialize, setFlag } from "../src/game/state";
+import { addItem } from "../src/game/inventory";
+import { joinParty, newGame, parseSave, serialize, setFlag } from "../src/game/state";
 
 describe("save files", () => {
   test("round trip keeps progress", () => {

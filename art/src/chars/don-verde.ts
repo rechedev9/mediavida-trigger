@@ -94,7 +94,45 @@ export const DON_VERDE: CharDef = {
       "..........oooo..",
     ],
   },
+  outfit: [
+    {
+      // Robe hem flares one pixel past the legs, wider than the plain coat.
+      anchor: "body",
+      bodies: [
+        "down-idle",
+        "down-step-l",
+        "down-step-r",
+        "up-idle",
+        "up-step-l",
+        "up-step-r",
+        "side-idle",
+        "side-step-a",
+        "side-pass",
+        "side-step-b",
+        "cast-1",
+        "cast-2",
+        "victory-1",
+        "victory-2",
+      ],
+      views: {
+        down: [".oa..........bo.", "..oa........bo..", "...oa......bo...", "...oa......bo..."],
+        up: [".oa..........bo.", "..oa........bo..", "...oa......bo...", "...oa......bo..."],
+        side: ["...oa......bo...", "....oa.....bo...", "....oa.....bo...", "....oa.....bo..."],
+      },
+      at: { down: [0, 24], up: [0, 24], side: [0, 24] },
+    },
+  ],
   acc: [
+    {
+      // Leaf sprout at the top right of the hood: a nature cue no other companion has.
+      anchor: "head",
+      views: {
+        down: [".........ogggo..", "........oghhhgo.", "........ohhhggo."],
+        up: [".........ogggo..", "........oghhhgo.", "........ohhhggo."],
+        side: [".........ogggo..", "........oghhhgo.", "........ohhhggo."],
+      },
+      at: { down: [0, -2], up: [0, -2], side: [0, -2] },
+    },
     {
       anchor: "head",
       views: {
@@ -104,10 +142,18 @@ export const DON_VERDE: CharDef = {
       at: { down: [3, 12], side: [2, 12] },
     },
     {
+      // Mug held out at the right hand, tall enough to break the torso outline.
       anchor: "body",
       bodies: ["down-idle", "down-step-l", "down-step-r"],
-      views: { down: ["oooo.", "owwoo", "owwho", "oooo."] },
-      at: { down: [11, 21] },
+      views: { down: ["oooo.", "owwwo", "owhho", "owwwo", "oooo."] },
+      at: { down: [11, 20] },
+    },
+    {
+      // Same mug seen in profile, jutting out in front of the robe.
+      anchor: "body",
+      bodies: ["side-idle", "side-step-a", "side-pass", "side-step-b"],
+      views: { side: ["oooo.", "owwwo", "owhho", "owwwo", "oooo."] },
+      at: { side: [1, 21] },
     },
   ],
   weapon: [

@@ -29,7 +29,7 @@ const ICON_ORDER = [
   "accessory",
 ] as const;
 
-const SPANISH = "ÁÉÍÓÚáéíóúÑñÜü¿¡«»…";
+const SPANISH = "ÁÉÍÓÚáéíóúÑñÜü¿¡«»…·";
 
 function single(id: string, opts: { palette: readonly string[]; image: Canvas }): SpriteSpec {
   return {

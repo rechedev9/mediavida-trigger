@@ -1,4 +1,5 @@
 import type { MapDef } from "../map-types";
+import { timeline } from "../timeline";
 import { open, solid } from "./legend";
 
 export const mafia: MapDef = {
@@ -89,13 +90,21 @@ export const mafia: MapDef = {
         api.sfx("portal");
         await api.flash("#ffe0a0");
         await api.say(
-          "cryoned",
+          "cryoned@alegria",
           "Mirad, dentro del mango hay una pieza. Lleva grabado un año: 2036.",
         );
         await api.say(
-          "stiles",
+          "stiles@preocupacion",
           "Es una pieza de la Máquina del Bump. Alguien en el futuro la está montando.",
         );
+        const route = timeline(api.state);
+        if (route === "copy" || route === "trace")
+          await api.say(
+            "cryoned",
+            api.flag("record")
+              ? "Ya habéis hablado con hda y tenemos el registro. Volvamos al Viejo Mod de la LAN para reparar el servidor."
+              : "Aún no habéis hablado con hda. Está al este del puente; luego volved a la LAN.",
+          );
         await api.say(null, "Volved a El Fin del Hilo: el portal de abajo ya responde.");
       },
     },

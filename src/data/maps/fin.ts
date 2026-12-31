@@ -1,4 +1,5 @@
 import type { MapDef } from "../map-types";
+import { timeline } from "../timeline";
 import { open, solid } from "./legend";
 
 export const fin: MapDef = {
@@ -44,6 +45,69 @@ export const fin: MapDef = {
           "viejo-mod",
           "Descansad un poco. Aquí el tiempo no pasa: es el hilo que nadie respondió nunca.",
         );
+        const route = timeline(api.state);
+        if (route === "closed") {
+          if (!api.flag("oro-boss")) {
+            await api.say(
+              "viejo-mod",
+              "El portal de la derecha lleva a 2011, la edad de oro. Alguien ha sacado el Banhammer de su vitrina.",
+            );
+            await api.say(
+              "viejo-mod",
+              "Buscad a Don_Verde y a Cryoned. Sin ellos no entraréis en la mansión de Mafia.",
+            );
+          }
+          await api.say(
+            "viejo-mod",
+            api.flag("oro-boss")
+              ? "El portal de abajo ya responde. Lleva a 2036. Allí la guardiana está desconectada: hablad con xBoSS y la trampilla os bajará directos al Núcleo."
+              : "Cuando caiga el Banhammer, el portal de abajo se abrirá a 2036. La guardiana está desconectada: la trampilla de xBoSS baja directa al Núcleo.",
+          );
+          return;
+        }
+        if (route === "copy" || route === "trace") {
+          if (api.flag("repaired")) {
+            await api.say(
+              "viejo-mod",
+              api.flag("ia-boss")
+                ? "El servidor de la LAN ya está reparado. Bajad a 2036: la terminal de abajo a la izquierda del Núcleo recibe el mensaje. Podéis volver y guardar antes de entrar."
+                : "El servidor de la LAN ya está reparado. Bajad a 2036, abrid paso por la cueva y usad la terminal de abajo a la izquierda del Núcleo. Podéis volver y guardar antes de entrar.",
+            );
+            if (!api.flag("oro-boss"))
+              await api.say(
+                "viejo-mod",
+                "Eso sí, el portal de abajo seguirá cerrado hasta que caiga el Banhammer en 2011.",
+              );
+            return;
+          }
+          if (!api.flag("oro-boss")) {
+            await api.say(
+              "viejo-mod",
+              "El portal de la derecha lleva a 2011, la edad de oro. Alguien ha sacado el Banhammer de su vitrina.",
+            );
+            await api.say(
+              "viejo-mod",
+              "Buscad a Don_Verde y a Cryoned. Sin ellos no entraréis en la mansión de Mafia, donde está la pieza.",
+            );
+          }
+          if (!api.flag("record")) {
+            await api.say(
+              "viejo-mod",
+              "Todavía falta el registro de hda. Está en 2011, al este del puente. Traedlo a la LAN y hablad conmigo junto al escenario.",
+            );
+          } else if (!api.state.items["maquina-bump"]) {
+            await api.say(
+              "viejo-mod",
+              "El registro de hda ya está. Falta la pieza: el Banhammer la lleva en el mango, en la mansión de 2011. Traedla a la LAN.",
+            );
+          } else {
+            await api.say(
+              "viejo-mod",
+              "Tenéis el registro y la pieza. Id a la LAN y hablad conmigo junto al escenario para instalar la pieza en el servidor.",
+            );
+          }
+          return;
+        }
         if (!api.flag("oro-boss")) {
           await api.say(
             "viejo-mod",
@@ -56,7 +120,7 @@ export const fin: MapDef = {
         } else if (!api.flag("ia-boss")) {
           await api.say(
             "viejo-mod",
-            "El portal de abajo ya responde. Lleva a 2036. Lo que necroposteó el hilo vive allí.",
+            "El portal de abajo ya responde. Lleva a 2036. Allí la guardiana, la IA Suprema, protege el acceso al Núcleo. Lo que necroposteó el hilo vive tras ella.",
           );
         } else {
           await api.say(

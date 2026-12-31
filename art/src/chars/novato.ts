@@ -99,6 +99,77 @@ export const NOVATO: CharDef = {
       },
       at: { down: [0, 16], up: [0, 16], side: [0, 16] },
     },
+    {
+      // Hood down on the back: rounded pouch that reads as a bulging pack in back view.
+      anchor: "body",
+      views: {
+        up: [
+          "..oabbbbbbbbao..",
+          ".oabbbbbbbbbbao.",
+          ".oabbbbbbbbbbao.",
+          "..oabbbbbbbbao..",
+          "...oabbbbbbao...",
+          "....oabbbbao....",
+          ".....oabbao.....",
+        ],
+      },
+      at: { up: [0, 16] },
+    },
+  ],
+  back: [
+    {
+      // Hood bunched behind the neck: asymmetric bulge on the right side in front and profile.
+      anchor: "body",
+      bodies: [
+        "down-idle",
+        "down-step-l",
+        "down-step-r",
+        "up-idle",
+        "up-step-l",
+        "up-step-r",
+        "side-idle",
+        "side-step-a",
+        "side-pass",
+        "side-step-b",
+        "cast-1",
+        "cast-2",
+        "victory-1",
+        "victory-2",
+      ],
+      views: {
+        down: [
+          "..o..........bbo",
+          ".oa..........bbo",
+          "..a..........bo.",
+          "..............co",
+          "..............co",
+          "..............co",
+          "..............co",
+        ],
+        side: [
+          "................",
+          ".............cbo",
+          ".............bco",
+          "..............co",
+          ".............bco",
+          ".............bbo",
+          ".............co.",
+        ],
+      },
+      at: { down: [0, 16], side: [0, 16] },
+    },
+  ],
+  acc: [
+    {
+      // Messy swept cowlick at the top left, taller and wider than the template hair.
+      anchor: "head",
+      views: {
+        down: ["....oHIo........", "..oHHIHIo.......", ".oIHIHIHo.......", ".oIHIHIHo......."],
+        up: ["....oHIo........", "..oHHIHIo.......", ".oIHIHIHo.......", ".oIHIHIHo......."],
+        side: ["....oHIo........", "..oHHIHIo.......", ".oIHIHIHo.......", ".oIHIHIHo......."],
+      },
+      at: { down: [0, -2], up: [0, -2], side: [0, -2] },
+    },
   ],
   face: {
     hair: [

@@ -18,6 +18,172 @@ const FH = 32;
 const LAYERS = ["back", "body", "outfit", "head", "hair", "acc", "arms"] as const;
 const PANTS = new Set([11, 12]);
 
+type IdleView = "down" | "up" | "side";
+type GesturePart = { readonly grid: Grid; readonly at: Point };
+type GestureSpec = {
+  readonly ms: number;
+  readonly head?: Partial<Record<IdleView, string>>;
+  readonly art: Readonly<Record<IdleView, readonly GesturePart[]>>;
+};
+type CharFrame = PoseFrame & { readonly gesture?: readonly GesturePart[] };
+
+// Brief rest gestures for the seven playable characters, one per member.
+// The idle tag keeps its two frames: frame 0 is the neutral pose and frame 1
+// is the gesture; the runtime decides when to show it, staggered per sheet.
+const KEYBOARD: Grid = ["oooooooooooo", "owgwgwgwgwwo", "ohohohohohho", "oooooooooooo"];
+const FINGER: Grid = ["oko", "lmo"];
+const CLAPPER: Grid = [
+  ".oooooooo.",
+  "owwwwwwwwo",
+  "owgwgwgwgo",
+  "ohhhhhhhho",
+  "owwwwwwwwo",
+  "owwwwwwwwo",
+  "ohhhhhhhho",
+  ".oooooooo.",
+];
+const PIGGY: Grid = [
+  "..oooooo..",
+  ".ogwggggo.",
+  "oggggggggo",
+  "ogwggwgggo",
+  "ohhgggggho",
+  ".ohhhhhho.",
+  "..oooooo..",
+];
+const SPARKLE: Grid = ["..w..", ".wHw.", "wHwHw", ".wHw.", "..w.."];
+const MUG: Grid = ["oooo.", "owwoo", "owwho", "oooo."];
+const TOOL: Grid = [".w.", "wHw", ".a.", ".b.", ".o.", ".g.", ".h."];
+const HAND: Grid = [".oo.", "oklo", "olmo", ".oo."];
+const RADIO: Grid = ["..w..", ".w.w.", "w...w"];
+const GLINT: Grid = ["..w..", ".wgw.", "wgggw", ".wgw.", "..w.."];
+
+const GESTURES: Readonly<Record<string, GestureSpec>> = {
+  // Novato: taps the mechanical keyboard at his hip.
+  novato: {
+    ms: 180,
+    head: { down: "down-happy" },
+    art: {
+      down: [
+        { grid: KEYBOARD, at: [2, 20] },
+        { grid: FINGER, at: [9, 21] },
+      ],
+      side: [
+        { grid: KEYBOARD, at: [0, 20] },
+        { grid: FINGER, at: [5, 21] },
+      ],
+      up: [
+        { grid: KEYBOARD, at: [4, 17] },
+        { grid: FINGER, at: [10, 18] },
+      ],
+    },
+  },
+  // STILES: claps his film critic clapperboard.
+  stiles: {
+    ms: 180,
+    head: { down: "down-happy" },
+    art: {
+      down: [{ grid: CLAPPER, at: [3, 17] }],
+      side: [{ grid: CLAPPER, at: [1, 18] }],
+      up: [{ grid: CLAPPER, at: [6, 10] }],
+    },
+  },
+  // tute07011988: jingles the ceramic piggy bank and a coin glint.
+  tute07011988: {
+    ms: 180,
+    head: { down: "down-happy", side: "side-closed" },
+    art: {
+      down: [
+        { grid: PIGGY, at: [3, 15] },
+        { grid: SPARKLE, at: [11, 9] },
+      ],
+      side: [
+        { grid: PIGGY, at: [1, 16] },
+        { grid: SPARKLE, at: [10, 10] },
+      ],
+      up: [
+        { grid: PIGGY, at: [4, 10] },
+        { grid: SPARKLE, at: [11, 5] },
+      ],
+    },
+  },
+  // Don_Verde: takes a calm sip from his mug.
+  don_verde: {
+    ms: 200,
+    head: { down: "down-closed", side: "side-closed" },
+    art: {
+      down: [
+        { grid: MUG, at: [8, 13] },
+        { grid: HAND, at: [11, 14] },
+      ],
+      side: [
+        { grid: MUG, at: [1, 13] },
+        { grid: HAND, at: [4, 14] },
+      ],
+      up: [
+        { grid: MUG, at: [10, 11] },
+        { grid: HAND, at: [11, 12] },
+      ],
+    },
+  },
+  // Cryoned: checks the soldering iron, tip glowing.
+  cryoned: {
+    ms: 180,
+    head: { down: "down-happy" },
+    art: {
+      down: [
+        { grid: TOOL, at: [11, 13] },
+        { grid: HAND, at: [10, 18] },
+      ],
+      side: [
+        { grid: TOOL, at: [1, 13] },
+        { grid: HAND, at: [2, 17] },
+      ],
+      up: [
+        { grid: TOOL, at: [11, 12] },
+        { grid: HAND, at: [10, 17] },
+      ],
+    },
+  },
+  // Mystee: taps the headset boom and listens to the radio.
+  mystee: {
+    ms: 180,
+    head: { down: "down-closed" },
+    art: {
+      down: [
+        { grid: HAND, at: [11, 12] },
+        { grid: RADIO, at: [1, 10] },
+      ],
+      side: [
+        { grid: HAND, at: [10, 13] },
+        { grid: RADIO, at: [11, 9] },
+      ],
+      up: [
+        { grid: HAND, at: [10, 14] },
+        { grid: RADIO, at: [10, 9] },
+      ],
+    },
+  },
+  // xBoSS: adjusts the visor with a brief cyan glint.
+  xboss: {
+    ms: 180,
+    art: {
+      down: [
+        { grid: HAND, at: [11, 12] },
+        { grid: GLINT, at: [1, 10] },
+      ],
+      side: [
+        { grid: HAND, at: [10, 12] },
+        { grid: GLINT, at: [11, 7] },
+      ],
+      up: [
+        { grid: HAND, at: [10, 14] },
+        { grid: GLINT, at: [11, 8] },
+      ],
+    },
+  },
+};
+
 function grid(g: Grid): Canvas {
   return parseGrid(g, CHAR_KEY);
 }
@@ -101,7 +267,7 @@ function remapGrid(g: Grid, map: Readonly<Record<string, string>> | undefined): 
   );
 }
 
-function composeFrame(def: CharDef, pose: PoseFrame): FrameSpec {
+function composeFrame(def: CharDef, pose: CharFrame): FrameSpec {
   const shrink = def.shrink ?? 0;
   const head: Point = [pose.headAt?.[0] ?? 0, 2 + pose.dy + shrink + (pose.headAt?.[1] ?? 0)];
   const bodyAt: Point = [0, pose.dy + shrink];
@@ -127,6 +293,7 @@ function composeFrame(def: CharDef, pose: PoseFrame): FrameSpec {
   const back = overlayLayer({ overlays: def.back, pose, head, body: bodyAt });
   const w = pose.weapon === undefined ? undefined : def.weapon?.[pose.weapon];
   if (w !== undefined) (w.behind === true ? back : acc).draw(grid(w.grid), { at: w.at });
+  for (const part of pose.gesture ?? []) acc.draw(grid(part.grid), { at: part.at });
   return {
     ms: pose.ms,
     cels: {
@@ -141,11 +308,25 @@ function composeFrame(def: CharDef, pose: PoseFrame): FrameSpec {
   };
 }
 
+function gestureFrame(def: CharDef, tag: string, base: PoseFrame): CharFrame | undefined {
+  if (!tag.startsWith("idle-")) return undefined;
+  const spec = GESTURES[def.id];
+  if (!spec) return undefined;
+  const view = tag.slice("idle-".length);
+  if (view !== "down" && view !== "up" && view !== "side") return undefined;
+  const head = spec.head?.[view] ?? base.head;
+  return { ...base, head, ms: spec.ms, gesture: spec.art[view] };
+}
+
 function charSprite(def: CharDef): SpriteSpec {
   const frames: FrameSpec[] = [];
   const tags: TagSpec[] = [];
   for (const [name, list] of POSES) {
-    const poses = name === "idle-down" && def.idle === "wave" ? WAVE_IDLE : list;
+    let poses: readonly CharFrame[] =
+      name === "idle-down" && def.idle === "wave" ? WAVE_IDLE : list;
+    const base = poses[0];
+    const gesture = base === undefined ? undefined : gestureFrame(def, name, base);
+    if (base !== undefined && gesture !== undefined) poses = [base, gesture];
     tags.push({ name, from: frames.length, to: frames.length + poses.length - 1 });
     for (const p of poses) frames.push(composeFrame(def, p));
   }
